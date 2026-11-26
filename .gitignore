@@ -1,3 +1,11 @@
 node_modules/
 *.log
 .DS_Store
+.env
+.env.*
+!.env.example
+.secrets/
+.sites-runtime/
+.sites-checkout/
+.sites-checkout-*/
+*.tar.gz
