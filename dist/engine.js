@@ -1,0 +1,215 @@
+export const VERSION = 1;
+export const DIRECTIONS = [[1,0],[0,1],[-1,0],[0,-1]];
+export const ITEMS = { ore:'礦石', coal:'燃料', plate:'金屬板', part:'工業零件' };
+export const DEFS = {
+  miner: {name:'採掘機',en:'EXTRACTOR',cost:40,power:2,group:'production',color:'#8bd4ca',desc:'放在礦點上，每秒採集 2 礦石或 1 燃料。出口沿箭頭方向。'},
+  belt: {name:'輸送帶',en:'CONVEYOR',cost:5,power:0,group:'logistics',color:'#d3b36e',desc:'沿箭頭方向每秒運送 2 件物料。拖曳可連續鋪設，R 旋轉。'},
+  furnace: {name:'電熔爐',en:'SMELTER',cost:80,power:4,group:'production',color:'#e9a26d',desc:'每秒消耗 2 礦石，製作 1 金屬板。由箭頭反方向進料。'},
+  assembler: {name:'組裝機',en:'ASSEMBLER',cost:120,power:4,group:'production',color:'#94b4da',desc:'每 2 秒消耗 2 金屬板，製作 1 工業零件。由箭頭反方向進料。'},
+  warehouse: {name:'倉庫',en:'STORAGE',cost:30,power:0,group:'logistics',color:'#c9c5a8',desc:'存放 200 件物料，各方向可進料，沿箭頭方向出貨。'},
+  lab: {name:'研究室',en:'LABORATORY',cost:150,power:2,group:'production',color:'#bba2e0',desc:'每 4 秒消耗 1 工業零件，產生 1 研究點。由箭頭反方向進料。'},
+  solar: {name:'太陽能板',en:'SOLAR ARRAY',cost:60,power:0,group:'energy',color:'#74b6ea',desc:'持續供應 8 電力／秒。不需要燃料，不受日夜影響。'},
+  reactor: {name:'熱源機組',en:'HEAT CORE',cost:300,power:0,group:'energy',color:'#f2a876',tech:'thermal',desc:'每秒消耗 1 燃料，產生 40 熱量。需要相鄰換熱機，過熱自動降載。'},
+  exchanger: {name:'換熱機',en:'HEAT EXCHANGER',cost:150,power:0,group:'energy',color:'#8cd1c2',tech:'thermal',desc:'處理相鄰熱源的熱量，75% 轉為電力。每秒上限 24，需相鄰冷卻塔。'},
+  cooler: {name:'冷卻塔',en:'COOLING TOWER',cost:100,power:2,group:'energy',color:'#9ecce1',tech:'thermal',desc:'每秒排除 12 廢熱，與所有相鄰換熱機共享容量。優先供電。'}
+};
+export const TECHS = [
+  {id:'thermal',name:'熱能發電',en:'THERMAL POWER',cost:10,desc:'解鎖熱源機組、換熱機與冷卻塔。'},
+  {id:'land10',name:'平台擴建 I',en:'MORE ROOM TO GROW',cost:15,cash:350,requires:'thermal',desc:'工業平台擴展為 10 × 10 格。'},
+  {id:'hotcore',name:'高效熱源',en:'ADVANCED HEAT CORE',cost:25,cash:400,requires:'thermal',desc:'熱源每秒產熱由 40 提升至 64，請先準備足夠換熱與冷卻。'},
+  {id:'land12',name:'平台擴建 II',en:'THE BIGGER PICTURE',cost:30,cash:600,requires:'land10',desc:'工業平台擴展為 12 × 12 格。'},
+  {id:'final',name:'區域供電站',en:'LIGHT UP THE ISLAND',cost:40,cash:1000,requires:'land12',desc:'需要高效熱源科技與累積出貨 100 零件，完成島嶼供電工程。'}
+];
+export const ORDERS = [
+  {name:'第一批工業零件',desc:'將零件沿輸送帶送到東側出貨站。',goal:5,kind:'shipped',cash:250,research:10},
+  {name:'工業區開始運轉',desc:'擴大生產，累積交付 15 件零件。',goal:15,kind:'shipped',cash:300,research:10},
+  {name:'點亮熱能機組',desc:'使用熱源與換熱機，累積產生 200 電力。',goal:200,kind:'thermalPower',cash:350,research:10},
+  {name:'穩定生產線',desc:'累積交付 30 件工業零件。',goal:30,kind:'shipped',cash:350,research:10},
+  {name:'從零件到知識',desc:'讓研究室累積產出 5 研究點。',goal:5,kind:'labResearch',cash:300,research:10},
+  {name:'能源輸出協議',desc:'累積出售 1,000 單位剩餘電力。',goal:1000,kind:'soldPower',cash:400,research:10},
+  {name:'城市復甦計畫',desc:'累積交付 60 件工業零件。',goal:60,kind:'shipped',cash:450,research:10},
+  {name:'知識的力量',desc:'讓研究室累積產出 15 研究點。',goal:15,kind:'labResearch',cash:450,research:10},
+  {name:'島嶼能源網',desc:'累積產生 3,000 單位熱能電力。',goal:3000,kind:'thermalPower',cash:500,research:10},
+  {name:'最後一哩',desc:'累積交付 100 件工業零件，準備啟動供電站。',goal:100,kind:'shipped',cash:600,research:10}
+];
+export const oreAt = (x,y) => (y===2 && [1,9].includes(x)) || (y===8 && [2,5].includes(x));
+export const coalAt = (x,y) => (x===1 && y===6) || (x===9 && y===9);
+export const key = (x,y) => `${x},${y}`;
+export const total = inv => Object.values(inv || {}).reduce((a,b)=>a+b,0);
+const sum = (arr,fn) => arr.reduce((a,b)=>a+fn(b),0);
+const adjacent = (a,b) => Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
+export function makeBuilding(type,x,y,dir=0,id=1) {
+  return {id,type,x,y,dir,inv:{},out:{},progress:0,heat:0,spent:DEFS[type].cost,status:'等待運轉',rate:0,stopped:false};
+}
+export function freshState() {
+  const s={version:VERSION,cash:900,research:0,size:8,tech:[],order:0,nextId:1,buildings:[],stats:{shipped:0,plates:0,thermalPower:0,labResearch:0,soldPower:0,earned:0},seconds:0,paused:false,speed:1,savedAt:Date.now(),recovery:{},blueprint:null};
+  for(const [t,x,y] of [['solar',0,0],['solar',1,0],['miner',1,2],['belt',2,2],['furnace',3,2],['belt',4,2],['assembler',5,2],['belt',6,2],['belt',7,2]])s.buildings.push(makeBuilding(t,x,y,0,s.nextId++));
+  s.metrics={power:16,demand:10,used:10,surplus:6,supply:1,thermal:0,cooling:0,income:0};
+  return s;
+}
+export function at(s,x,y) { return s.buildings.find(b=>b.x===x&&b.y===y); }
+export function canPlace(s,type,x,y) {
+  if(!DEFS[type])return '未知設備';
+  if(x<0||y<0||x>=s.size||y>=s.size)return '這塊平台尚未解鎖';
+  if(x===8&&y===2)return '這裡是固定出貨站';
+  if(at(s,x,y))return '這格已經有設備';
+  if(DEFS[type].tech&&!s.tech.includes(DEFS[type].tech))return '請先研究熱能發電';
+  if(type==='miner'&&!oreAt(x,y)&&!coalAt(x,y))return '採掘機需要放在礦石或燃料礦點上';
+  if(s.cash<DEFS[type].cost)return '資金不足';
+  return null;
+}
+export function place(s,type,x,y,dir=0) {
+  const error=canPlace(s,type,x,y);if(error)return {error};
+  const b=makeBuilding(type,x,y,dir,s.nextId++);s.cash-=b.spent;s.buildings.push(b);return {building:b};
+}
+export function remove(s,id) {
+  const b=s.buildings.find(b=>b.id===id);if(!b)return {error:'找不到設備'};
+  if(b.type==='solar'&&s.buildings.filter(v=>v.type==='solar').length<=1)return {error:'保留至少一片太陽能板作為基本供電'};
+  s.cash+=b.spent;
+  for(const [item,n] of Object.entries(b.inv))s.recovery[item]=(s.recovery[item]||0)+n;
+  for(const [item,n] of Object.entries(b.out))s.recovery[item]=(s.recovery[item]||0)+n;
+  s.buildings=s.buildings.filter(v=>v.id!==id);return {cash:b.spent};
+}
+function recipe(b) {
+  if(b.type==='miner')return {input:null,amount:0,output:coalAt(b.x,b.y)?'coal':'ore',count:coalAt(b.x,b.y)?1:2,time:1000};
+  if(b.type==='furnace')return {input:'ore',amount:2,output:'plate',count:1,time:1000};
+  if(b.type==='assembler')return {input:'plate',amount:2,output:'part',count:1,time:2000};
+  if(b.type==='lab')return {input:'part',amount:1,output:null,count:1,time:4000};
+  return null;
+}
+function receiveType(b,item) {
+  if(b.type==='belt'||b.type==='warehouse')return true;
+  return ({furnace:'ore',assembler:'plate',lab:'part',reactor:'coal'})[b.type]===item;
+}
+function accepts(b,item,sx,sy) {
+  if(!receiveType(b,item))return false;
+  if(b.type==='belt'||b.type==='warehouse')return true;
+  const [dx,dy]=DIRECTIONS[b.dir];return b.x-dx===sx&&b.y-dy===sy;
+}
+function storage(b) { return ['belt','warehouse'].includes(b.type)?b.inv:b.out; }
+export function tick(s) {
+  const bs=[...s.buildings].sort((a,b)=>a.id-b.id), map=new Map(bs.map(b=>[key(b.x,b.y),b]));
+  const before=new Map(bs.map(b=>[b.id,{...storage(b)}]));
+  const coolers=bs.filter(b=>b.type==='cooler'), exchangers=bs.filter(b=>b.type==='exchanger'), reactors=bs.filter(b=>b.type==='reactor');
+  const solar=sum(bs,b=>b.type==='solar'?8:0), coolDemand=coolers.length*2;
+  const coolingSupply=coolDemand?Math.min(1,solar/coolDemand):1;
+  const budgets=new Map(coolers.map(b=>[b.id,12*coolingSupply]));
+  const exRemaining=new Map(exchangers.map(b=>[b.id,24]));
+  let thermal=0,cooling=0;
+  for(const b of bs){b.rate=0;b.status='等待物料';if(b.type==='solar'){b.rate=8;b.status='穩定發電';}if(b.type==='belt'||b.type==='warehouse')b.status=total(b.inv)?'運輸中':'等待物料';}
+  // Independent emergency circulation can discharge stored heat without electricity.
+  for(const r of reactors){
+    if(r.stopped){r.heat=Math.max(0,r.heat-4);if(r.heat<=80)r.stopped=false;}
+    let generated=0;
+    if(!r.stopped&&(r.inv.coal||0)>=1){r.inv.coal--;generated=s.tech.includes('hotcore')?64:40;}
+    let available=r.heat+generated,processed=0;
+    const neighbors=exchangers.filter(e=>adjacent(r,e));
+    // Round-robin whole heat units shares cooler and exchanger capacity without double counting.
+    for(let pass=0;pass<200&&available>0;pass++){
+      let changed=false;
+      for(const e of neighbors){
+        if(available<1||exRemaining.get(e.id)<1)continue;
+        const c=coolers.find(v=>adjacent(e,v)&&budgets.get(v.id)>=0.25);
+        if(!c)continue;
+        budgets.set(c.id,budgets.get(c.id)-0.25);exRemaining.set(e.id,exRemaining.get(e.id)-1);
+        available--;processed++;thermal+=0.75;cooling+=0.25;e.rate+=0.75;c.rate+=0.25;changed=true;
+      }
+      if(!changed)break;
+    }
+    r.heat=Math.max(0,available);r.rate=processed;
+    if(r.heat>=128){r.heat=Math.min(160,r.heat);r.stopped=true;}
+    r.status=r.stopped?'安全降載':generated?(r.heat>0?'換熱能力不足':'穩定供熱'):'等待燃料';
+    if(!generated&&r.heat>0&&processed===0)r.heat=Math.max(0,r.heat-4);
+  }
+  // A running exchanger supplies its own cooling auxiliary load first.
+  const gross=solar+thermal;
+  const coolingUsed=Math.min(solar,coolDemand);
+  let availablePower=Math.max(0,gross-coolingUsed), demand=coolDemand,used=coolingUsed;
+  for(const c of coolers)c.status=coolingSupply<1?'供電不足':c.rate?'排熱運轉':'待機冷卻';
+  for(const e of exchangers)e.status=e.rate?'熱能發電':'需要相鄰熱源與冷卻塔';
+  const consumers=bs.filter(b=>recipe(b));
+  function isReady(b){const r=recipe(b);return (!r.input||(b.inv[r.input]||0)>=r.amount)&&(!r.output||total(b.out)+r.count<=10);}
+  const ready=consumers.filter(isReady);
+  demand+=sum(ready,b=>DEFS[b.type].power);
+  const fuelMiners=ready.filter(b=>b.type==='miner'&&coalAt(b.x,b.y)), regular=ready.filter(b=>!fuelMiners.includes(b));
+  for(const group of [fuelMiners,regular]){
+    const need=sum(group,b=>DEFS[b.type].power),factor=need?Math.min(1,availablePower/need):1;
+    availablePower=Math.max(0,availablePower-need*factor);used+=need*factor;
+    for(const b of group){
+      const r=recipe(b);b.rate=factor;b.status=factor===1?'運轉中':factor>0?'供電不足':'缺少電力';b.progress+=Math.round(1000*factor);
+      while(b.progress>=r.time&&isReady(b)){
+        b.progress-=r.time;if(r.input)b.inv[r.input]-=r.amount;
+        if(r.output)b.out[r.output]=(b.out[r.output]||0)+r.count;
+        else{s.research++;s.stats.labResearch++;}
+      }
+    }
+  }
+  for(const b of consumers.filter(b=>!ready.includes(b))){const r=recipe(b);b.status=r.output&&total(b.out)+r.count>10?'出口堵塞':'缺少'+(ITEMS[r.input]||'物料');}
+  let soldParts=0,soldPlates=0;const received=new Map();
+  for(const b of bs){
+    const source=storage(b),snapshot=before.get(b.id);let budget=2;
+    const [dx,dy]=DIRECTIONS[b.dir],x=b.x+dx,y=b.y+dy;
+    for(const item of Object.keys(snapshot)){
+      if(budget<=0)break;
+      const count=Math.min(snapshot[item],source[item]||0,budget);if(count<=0)continue;
+      if(x===8&&y===2){
+        if(!['part','plate'].includes(item))continue;
+        source[item]-=count;budget-=count;if(item==='part')soldParts+=count;else soldPlates+=count;continue;
+      }
+      const dest=map.get(key(x,y));if(!dest||!accepts(dest,item,b.x,b.y))continue;
+      if(dest.type!=='warehouse'&&received.has(dest.id)&&received.get(dest.id)!==b.id)continue;
+      const cap=dest.type==='warehouse'?200:dest.type==='belt'?2:10;
+      const moved=Math.min(count,cap-total(dest.inv));if(moved<=0)continue;
+      dest.inv[item]=(dest.inv[item]||0)+moved;source[item]-=moved;budget-=moved;received.set(dest.id,b.id);
+    }
+    if(total(source)>0&&budget===2&&!['reactor','solar','exchanger','cooler','lab'].includes(b.type))b.status='出口堵塞';
+  }
+  const surplus=Math.max(0,gross-used),income=surplus*0.1+soldParts*4+soldPlates;
+  s.cash=Math.round((s.cash+income)*10000)/10000;s.stats.shipped+=soldParts;s.stats.plates+=soldPlates;s.stats.soldPower+=surplus;s.stats.thermalPower+=thermal;s.stats.earned+=income;s.seconds++;
+  s.metrics={power:gross,demand,used,surplus,supply:demand?Math.min(1,gross/demand):1,thermal,cooling,income};
+  return s;
+}
+export function advance(s,seconds) {for(let i=0;i<Math.min(28800,Math.max(0,Math.floor(seconds)));i++)tick(s);return s;}
+export function claimOrder(s) {
+  const order=ORDERS[s.order];if(!order||(s.stats[order.kind]||0)<order.goal)return {error:'訂單尚未完成'};
+  s.cash+=order.cash;s.research+=order.research;s.order++;return {order};
+}
+export function unlock(s,id) {
+  const t=TECHS.find(t=>t.id===id);if(!t||s.tech.includes(id))return {error:'無法研究此項科技'};
+  if(t.requires&&!s.tech.includes(t.requires))return {error:'需要先完成前置科技'};
+  if(id==='final'&&(!s.tech.includes('hotcore')||s.stats.shipped<100))return {error:'需要高效熱源科技與累積出貨 100 零件'};
+  if(s.research<t.cost||s.cash<(t.cash||0))return {error:'研究點或資金不足'};
+  s.research-=t.cost;s.cash-=t.cash||0;s.tech.push(id);if(id==='land10')s.size=10;if(id==='land12')s.size=12;return {tech:t};
+}
+export function validateState(v) {
+  if(!v||v.version!==VERSION||!Array.isArray(v.buildings)||v.buildings.length>144)throw new Error('存檔版本或設備資料無效');
+  for(const field of ['cash','research','seconds','nextId','savedAt','order'])if(!Number.isFinite(v[field])||v[field]<0)throw new Error('存檔數值無效');
+  if(![8,10,12].includes(v.size)||!Array.isArray(v.tech)||v.tech.some(t=>!TECHS.some(n=>n.id===t))||!v.stats||!v.recovery)throw new Error('存檔進度無效');
+  if(![1,3].includes(v.speed)||typeof v.paused!=='boolean'||!Number.isInteger(v.order)||v.order>ORDERS.length||!Number.isInteger(v.research))throw new Error('存檔設定無效');
+  if((v.size>=10&&!v.tech.includes('land10'))||(v.size===12&&!v.tech.includes('land12')))throw new Error('平台解鎖資料無效');
+  const cells=new Set(),ids=new Set();
+  for(const b of v.buildings){
+    if(!DEFS[b.type]||![b.x,b.y,b.id,b.dir].every(Number.isInteger)||b.x<0||b.y<0||b.x>=v.size||b.y>=v.size||(b.x===8&&b.y===2)||b.id<=0||b.id>=v.nextId||![0,1,2,3].includes(b.dir)||cells.has(key(b.x,b.y))||ids.has(b.id))throw new Error('設備位置無效');
+    if(b.type==='miner'&&!oreAt(b.x,b.y)&&!coalAt(b.x,b.y))throw new Error('採掘機位置無效');
+    if(DEFS[b.type].tech&&!v.tech.includes(DEFS[b.type].tech))throw new Error('設備尚未解鎖');
+    for(const field of ['progress','heat','spent'])if(!Number.isFinite(b[field])||b[field]<0)throw new Error('設備狀態無效');
+    if(b.heat>160||b.progress>4000||b.spent>100000)throw new Error('設備狀態超過上限');
+    for(const inv of [b.inv,b.out]){if(!inv||typeof inv!=='object'||Array.isArray(inv))throw new Error('物料資料無效');for(const [k,n]of Object.entries(inv))if(!ITEMS[k]||!Number.isInteger(n)||n<0||n>200)throw new Error('物料數值無效');}
+    if(total(b.inv)>(b.type==='warehouse'?200:b.type==='belt'?2:10)||total(b.out)>10)throw new Error('設備容量無效');
+    cells.add(key(b.x,b.y));ids.add(b.id);
+  }
+  for(const k of ['shipped','plates','thermalPower','labResearch','soldPower','earned'])if(!Number.isFinite(v.stats[k])||v.stats[k]<0)throw new Error('統計資料無效');
+  for(const [k,n]of Object.entries(v.recovery))if(!ITEMS[k]||!Number.isInteger(n)||n<0)throw new Error('回收資料無效');
+  // Blueprints are layout-only and are validated again before applying.
+  return v;
+}
+export function restoreBlueprint(s,layout) {
+  if(!Array.isArray(layout)||layout.length>144)return {error:'布局資料無效'};
+  const cost=sum(layout,b=>DEFS[b.type]?.cost||0),refund=sum(s.buildings,b=>b.spent);
+  if(cost>s.cash+refund)return {error:'資金不足，無法還原布局'};
+  const trial=structuredClone(s);trial.cash+=refund;trial.buildings=[];trial.nextId=1;
+  for(const b of layout){if(!Number.isInteger(b.x)||!Number.isInteger(b.y)||![0,1,2,3].includes(b.dir))return {error:'布局資料無效'};const r=place(trial,b.type,b.x,b.y,b.dir);if(r.error)return r;}
+  if(!trial.buildings.some(b=>b.type==='solar'))return {error:'布局必須保留至少一片太陽能板'};
+  for(const b of s.buildings)for(const inv of [b.inv,b.out])for(const [k,n]of Object.entries(inv))trial.recovery[k]=(trial.recovery[k]||0)+n;
+  s.cash=trial.cash;s.buildings=trial.buildings;s.nextId=trial.nextId;s.recovery=trial.recovery;return {};
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#13221f">
+  <meta name="description" content="在口袋裡打造你的自動化工廠。規劃產線、調配熱能，讓小島重新亮起。">
+  <title>口袋熱能工廠 · Pocket Heatworks</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="game-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="口袋熱能工廠首頁"><span class="brand-icon" data-icon="core"></span><span><strong>口袋熱能工廠</strong><small>POCKET HEATWORKS</small></span></a>
+      <div class="top-middle"><span class="live-dot"></span> 荒島工業區 <span class="slash">/</span> <span id="top-region">第一平台</span></div>
+      <div class="top-actions"><span class="demo-tag">MVP DEMO <span>0.1</span></span><button class="icon-button" id="help-button" aria-label="遊戲說明" data-icon="help"></button><button class="icon-button" id="settings-button" aria-label="設定與存檔" data-icon="settings"></button></div>
+    </header>
+
+    <div class="workspace">
+      <aside class="left-panel" id="build-panel">
+        <div class="panel-title"><div><span class="eyebrow">YOUR TOOLBOX</span><h2>建造工廠</h2></div><span class="small-chip">10 種設備</span></div>
+        <div class="category-tabs" role="tablist" aria-label="建築分類"><button class="active" data-category="all" role="tab" aria-selected="true">全部</button><button data-category="production" role="tab" aria-selected="false">生產</button><button data-category="logistics" role="tab" aria-selected="false">物流</button><button data-category="energy" role="tab" aria-selected="false">能源</button></div>
+        <div class="building-list" id="building-list"></div>
+        <div class="toolbox-note"><span data-icon="cursor"></span><p>選擇設備，再點平台放置。<br><span>輸送帶可拖曳連續鋪設。</span></p></div>
+        <div class="sidebar-footer"><span class="live-dot"></span><span id="save-label">本機自動存檔</span><button id="save-now" aria-label="立即儲存" data-icon="save"></button></div>
+      </aside>
+
+      <main class="main-panel">
+        <section class="resource-bar" aria-label="工廠資源">
+          <div class="resource cash"><span class="resource-icon" data-icon="coin"></span><div><span class="resource-label">可用資金</span><strong id="cash">900<span> C</span></strong></div><small id="income">+0.6 / 秒</small></div>
+          <div class="resource"><span class="resource-icon purple" data-icon="flask"></span><div><span class="resource-label">研究點數</span><strong id="research">0<span> RP</span></strong></div></div>
+          <div class="resource power"><span class="resource-icon green" data-icon="bolt"></span><div><span class="resource-label">電力供需</span><strong id="power">16 <span>/ 10</span></strong></div><small id="power-tag">供電充足</small></div>
+        </section>
+
+        <section class="factory" aria-label="工廠建造平台">
+          <div class="factory-heading"><div><span class="eyebrow">BUILD. CONNECT. OPTIMIZE.</span><h1>讓每一格，都開始運轉<span>。</span></h1></div><button class="location-chip" id="region-button"><span data-icon="map"></span><span id="map-size">平台 8 × 8</span><span class="chevron">⌄</span></button></div>
+          <div class="canvas-wrap" id="canvas-wrap"><canvas id="factory-canvas" tabindex="0" role="application" aria-label="工廠格子地圖。方向鍵移動選取格，Enter 建造或選取，R 旋轉，Esc 取消。"></canvas><div class="map-topline"><span><i></i> 自動化系統 <b id="simulation-label">運行中</b></span><span id="map-clock">00:00</span></div><div class="map-bottomline"><span>SECTOR 01 <i>·</i> 離岸工業平台</span><span id="tile-coord">GRID 08 × 08</span></div><div class="map-controls"><button id="heat-toggle" class="map-control" aria-pressed="false"><span data-icon="heat"></span>熱量圖</button><div class="zoom-controls"><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-fit" aria-label="置中平台" data-icon="focus"></button><button id="zoom-in" aria-label="放大">＋</button></div></div><div id="build-hint" class="build-hint" hidden></div></div>
+          <div class="simulation-toolbar"><div class="simulation-status"><span class="live-dot"></span><span id="status-text">產線自動運作中</span></div><div class="simulation-actions"><button id="undo-button" title="撤銷上一步建造" aria-label="撤銷上一步建造" data-icon="undo"></button><span class="divider"></span><button id="pause-button" aria-label="暫停模擬" data-icon="pause"></button><button id="speed-button" aria-label="切換模擬速度">1×</button></div></div>
+        </section>
+
+        <section class="bottom-area"><div class="production-overview"><div class="section-line"><h2><span data-icon="chart"></span>工廠概況</h2><span>即時數據</span></div><div class="overview-grid"><div><span>累計出貨</span><strong id="shipped">0 <small>零件</small></strong><div class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div><span>剩餘售電</span><strong id="surplus">6 <small>/ 秒</small></strong><p>多餘電力自動轉為資金</p></div><div><span>設備效率</span><strong id="efficiency">100<small>%</small></strong><p id="efficiency-note">供電正常，持續生產</p></div></div></div><button class="research-callout" id="open-research"><span class="callout-icon" data-icon="flask"></span><div><span class="eyebrow">NEXT DISCOVERY</span><h3 id="next-tech">熱能發電</h3><p id="next-tech-note">更強的能源，更多的可能。</p></div><span class="research-cost" id="next-tech-cost">10 RP</span></button></section>
+        <div class="main-footer"><span>小小工廠，持續成長。</span><span>LOCAL-FIRST <i>·</i> 無需登入</span></div>
+      </main>
+
+      <aside class="right-panel" id="details-panel">
+        <section class="mission-section"><div class="section-line"><h2>當前訂單</h2><span id="order-number">01 / 10</span></div><div class="mission-art" aria-hidden="true"><div class="shipping-logo" data-icon="package"></div><span class="shipping-wordmark">ISLAND<br>SUPPLY CO.</span><span class="shipping-stamp">READY<br>TO SHIP</span></div><span class="eyebrow gold">讓小島重新亮起</span><h3 id="order-title">第一批工業零件</h3><p id="order-desc">將零件沿輸送帶送到東側出貨站。</p><div class="mission-progress"><div><span id="order-unit">零件交付</span><strong id="order-progress">0 <span>/ 5</span></strong></div><div class="progress-track"><span id="order-fill"></span></div></div><div class="reward-line"><span>完成獎勵</span><b id="order-reward">250 C <i>＋</i> 10 RP</b></div><button class="primary-button" id="claim-order" disabled>生產進行中</button></section>
+        <section class="inspector-section" id="inspector"><div class="section-line"><h2>設備資訊</h2><span id="inspector-label">INSPECTOR</span></div><div id="inspector-content"></div></section>
+        <div class="quick-tip"><span data-icon="spark"></span><div><b>工程師筆記</b><p id="engineer-tip">先觀察已運轉的產線。每個設備的箭頭代表出貨方向。</p></div></div>
+      </aside>
+    </div>
+    <nav class="mobile-nav" aria-label="主要功能"><button data-mobile="factory" class="active"><span data-icon="grid"></span>工廠</button><button data-mobile="build"><span data-icon="build"></span>建造</button><button data-mobile="research"><span data-icon="flask"></span>研究</button><button data-mobile="orders"><span data-icon="package"></span>訂單<span class="nav-badge" id="order-badge" hidden></span></button></nav>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+  <dialog id="modal"><div class="modal-header"><div><span class="eyebrow" id="modal-eyebrow">POCKET HEATWORKS</span><h2 id="modal-title"></h2></div><button id="close-modal" class="icon-button" aria-label="關閉視窗" data-icon="close"></button></div><div id="modal-content"></div></dialog>
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
