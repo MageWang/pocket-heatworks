@@ -38,6 +38,7 @@ export const key = (x,y) => `${x},${y}`;
 export const total = inv => Object.values(inv || {}).reduce((a,b)=>a+b,0);
 const sum = (arr,fn) => arr.reduce((a,b)=>a+fn(b),0);
 const adjacent = (a,b) => Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
+const topologyCache = new WeakMap();
 export function makeBuilding(type,x,y,dir=0,id=1) {
   return {id,type,x,y,dir,inv:{},out:{},progress:0,heat:0,spent:DEFS[type].cost,status:'等待運轉',rate:0,stopped:false};
 }
@@ -146,7 +147,23 @@ export function tick(s) {
   }
   for(const b of consumers.filter(b=>!ready.includes(b))){const r=recipe(b);b.status=r.output&&total(b.out)+r.count>10?'出口堵塞':'缺少'+(ITEMS[r.input]||'物料');}
   let soldParts=0,soldPlates=0;const received=new Map();
-  for(const b of bs){
+  // Free downstream buffers before accepting upstream items. Only the pre-step
+  // source snapshot may leave, so this maintains one-cell travel and full belt throughput.
+  let cached=topologyCache.get(s);
+  if(!cached||cached.layout.length!==bs.length||bs.some((b,i)=>{const v=cached.layout[i];return b!==v.ref||b.x!==v.x||b.y!==v.y||b.dir!==v.dir;})){
+    const depths=new Map();
+    function downstreamDepth(b,visiting=new Set()){
+      if(depths.has(b.id))return depths.get(b.id);
+      if(visiting.has(b.id))return 0;
+      const seen=new Set(visiting);seen.add(b.id);
+      const [dx,dy]=DIRECTIONS[b.dir],dest=map.get(key(b.x+dx,b.y+dy));
+      const d=dest?1+downstreamDepth(dest,seen):0;depths.set(b.id,d);return d;
+    }
+    for(const b of bs)downstreamDepth(b);
+    cached={layout:bs.map(b=>({ref:b,x:b.x,y:b.y,dir:b.dir})),logistics:[...bs].sort((a,b)=>depths.get(a.id)-depths.get(b.id)||a.id-b.id)};topologyCache.set(s,cached);
+  }
+  const logistics=cached.logistics;
+  for(const b of logistics){
     const source=storage(b),snapshot=before.get(b.id);let budget=2;
     const [dx,dy]=DIRECTIONS[b.dir],x=b.x+dx,y=b.y+dy;
     for(const item of Object.keys(snapshot)){
@@ -162,7 +179,7 @@ export function tick(s) {
       const moved=Math.min(count,cap-total(dest.inv));if(moved<=0)continue;
       dest.inv[item]=(dest.inv[item]||0)+moved;source[item]-=moved;budget-=moved;received.set(dest.id,b.id);
     }
-    if(total(source)>0&&budget===2&&!['reactor','solar','exchanger','cooler','lab'].includes(b.type))b.status='出口堵塞';
+    if(total(snapshot)>0&&total(source)>0&&budget===2&&!['reactor','solar','exchanger','cooler','lab'].includes(b.type))b.status='出口堵塞';
   }
   const surplus=Math.max(0,gross-used),income=surplus*0.1+soldParts*4+soldPlates;
   s.cash=Math.round((s.cash+income)*10000)/10000;s.stats.shipped+=soldParts;s.stats.plates+=soldPlates;s.stats.soldPower+=surplus;s.stats.thermalPower+=thermal;s.stats.earned+=income;s.seconds++;
@@ -184,6 +201,8 @@ export function unlock(s,id) {
 export function validateState(v) {
   if(!v||v.version!==VERSION||!Array.isArray(v.buildings)||v.buildings.length>144)throw new Error('存檔版本或設備資料無效');
   for(const field of ['cash','research','seconds','nextId','savedAt','order'])if(!Number.isFinite(v[field])||v[field]<0)throw new Error('存檔數值無效');
+  for(const field of ['seconds','nextId'])if(!Number.isInteger(v[field]))throw new Error('存檔數值無效');
+  if(!v.metrics||['power','demand','used','surplus','supply','thermal','cooling','income'].some(k=>!Number.isFinite(v.metrics[k])||v.metrics[k]<0)||v.metrics.supply>1)throw new Error('存檔供電資料無效');
   if(![8,10,12].includes(v.size)||!Array.isArray(v.tech)||v.tech.some(t=>!TECHS.some(n=>n.id===t))||!v.stats||!v.recovery)throw new Error('存檔進度無效');
   if(![1,3].includes(v.speed)||typeof v.paused!=='boolean'||!Number.isInteger(v.order)||v.order>ORDERS.length||!Number.isInteger(v.research))throw new Error('存檔設定無效');
   if((v.size>=10&&!v.tech.includes('land10'))||(v.size===12&&!v.tech.includes('land12')))throw new Error('平台解鎖資料無效');
@@ -193,6 +212,7 @@ export function validateState(v) {
     if(b.type==='miner'&&!oreAt(b.x,b.y)&&!coalAt(b.x,b.y))throw new Error('採掘機位置無效');
     if(DEFS[b.type].tech&&!v.tech.includes(DEFS[b.type].tech))throw new Error('設備尚未解鎖');
     for(const field of ['progress','heat','spent'])if(!Number.isFinite(b[field])||b[field]<0)throw new Error('設備狀態無效');
+    if(!Number.isFinite(b.rate)||b.rate<0||typeof b.stopped!=='boolean'||typeof b.status!=='string')throw new Error('設備狀態無效');
     if(b.heat>160||b.progress>4000||b.spent>100000)throw new Error('設備狀態超過上限');
     for(const inv of [b.inv,b.out]){if(!inv||typeof inv!=='object'||Array.isArray(inv))throw new Error('物料資料無效');for(const [k,n]of Object.entries(inv))if(!ITEMS[k]||!Number.isInteger(n)||n<0||n>200)throw new Error('物料數值無效');}
     if(total(b.inv)>(b.type==='warehouse'?200:b.type==='belt'?2:10)||total(b.out)>10)throw new Error('設備容量無效');
