@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#13221f"><meta name="description" content="在口袋裡打造你的自動化工廠。規劃產線、調配熱能，讓小島重新亮起。">
 <title>口袋熱能工廠 · Pocket Heatworks</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg"><link rel="stylesheet" href="./style.css?v=0.3.0">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg"><link rel="stylesheet" href="./style.css?v=0.4.0">
 </head>
 <body>
 <div class="game-shell">
 <header class="topbar">
-<a class="brand" href="./" aria-label="口袋熱能工廠首頁"><span data-icon="core"></span><strong>口袋熱能工廠</strong><small>0.3</small></a>
+<a class="brand" href="./" aria-label="口袋熱能工廠首頁"><span data-icon="core"></span><strong>口袋熱能工廠</strong><small>0.4</small></a>
 <div class="resource-bar" aria-label="工廠資源">
 <div class="resource cash"><span class="resource-label">資金</span><strong id="cash">900<span> C</span></strong><small id="income" class="sr-only">+0.6 / 秒</small></div>
 <div class="resource"><span class="resource-label">研究</span><strong id="research">0<span> RP</span></strong></div>
@@ -28,7 +28,7 @@
 <div class="sidebar-footer"><span id="save-label">本機自動存檔</span><button id="save-now" aria-label="立即儲存"><span data-icon="save"></span></button></div>
 </aside>
 <main class="main-panel" aria-label="工廠建造平台"><section class="factory"><div class="canvas-wrap" id="canvas-wrap">
-<canvas id="factory-canvas" tabindex="0" role="application" aria-label="工廠格子地圖。方向鍵移動選取格，Enter 建造或選取，R 旋轉，Esc 取消。"></canvas>
+<canvas id="factory-canvas" tabindex="0" role="application" aria-label="工廠格子地圖。單指拖設備、雙指平移與縮放。方向鍵移動選取格，Enter 建造或選取，R 旋轉，Esc 取消。"></canvas>
 <div class="map-header"><button class="order-chip" id="order-chip" aria-label="查看當前訂單"><span data-icon="package"></span><span id="order-chip-label">零件 0 / 5</span></button><button class="location-chip" id="region-button" aria-label="平台擴建與研究"><span data-icon="map"></span><span id="map-size">8 × 8</span></button></div>
 <div class="map-controls"><button id="heat-toggle" class="map-control" aria-pressed="false"><span data-icon="heat"></span>熱量圖</button><div class="zoom-controls"><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-fit" aria-label="置中平台"><span data-icon="focus"></span></button><button id="zoom-in" aria-label="放大">＋</button></div></div>
 <div class="map-bottomline"><span><span id="simulation-label">運行中</span> · <span id="map-clock">00:00</span></span><span id="tile-coord">GRID 08 × 08</span></div><div id="build-hint" class="build-hint" hidden></div>
@@ -48,5 +48,5 @@
 </footer></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div><div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
 <dialog id="modal"><div class="modal-header"><div><span class="eyebrow" id="modal-eyebrow">POCKET HEATWORKS</span><h2 id="modal-title"></h2></div><button id="close-modal" class="icon-button" aria-label="關閉視窗"><span data-icon="close"></span></button></div><div id="modal-content"></div></dialog>
-<input type="file" id="import-file" accept=".json,application/json" hidden><script type="module" src="./app.js?v=0.3.0"></script>
+<input type="file" id="import-file" accept=".json,application/json" hidden><script type="module" src="./app.js?v=0.4.0"></script>
 </body></html>

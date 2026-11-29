@@ -62,6 +62,11 @@ export function moveDevice(s,id,x,y){
     b.x=x;b.y=y;return {building:b};
   });
 }
+export function previewMove(s,id,x,y){
+  const b=s.buildings.find(b=>b.id===id);if(!b)return {error:'找不到設備'};
+  if(samePosition(b,{x,y}))return {unchanged:true};
+  const trial=structuredClone(s),r=moveDevice(trial,id,x,y);return r.error?{error:r.error}:{replaces:at(s,x,y)?.type==='belt'};
+}
 export function rotateDevice(s,id){const b=s.buildings.find(b=>b.id===id);if(!b)return {error:'找不到設備'};return edit(s,`旋轉${DEFS[b.type].name}`,t=>{const v=t.buildings.find(b=>b.id===id);v.dir=(v.dir+1)%4;return {building:v};});}
 export function removeDevice(s,id){const b=s.buildings.find(b=>b.id===id);if(!b)return {error:'找不到設備'};return edit(s,`拆除${DEFS[b.type].name}`,t=>remove(t,id));}
 
