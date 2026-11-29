@@ -1,5 +1,5 @@
 import {DEFS,at,place,remove,canPlace} from './engine.js';
-import {edit,previewPlace,layPath} from './editor.js?v=0.5.0';
+import {edit,previewPlace,layPath} from './editor.js?v=0.6.0';
 
 const validCell=p=>p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<12&&p.y<12;
 const validCells=cells=>Array.isArray(cells)&&cells.length>0&&cells.length<=144&&cells.every(validCell)&&new Set(cells.map(p=>`${p.x},${p.y}`)).size===cells.length;
@@ -18,7 +18,7 @@ export function previewBuildBatch(s,type,cells,dir=0){
   const previews=cells.map((p,i)=>{
     let error,heading=dir;
     if(type==='belt'){
-      const old=at(s,p.x,p.y);error=old?(old.type==='belt'?null:'這格已有設備，請從金色端點連線'):canPlace(funded,type,p.x,p.y);
+      const old=at(s,p.x,p.y);error=old?(old.type==='belt'?null:'這格已有設備，請選設備後按「連線」'):canPlace(funded,type,p.x,p.y);
       cost+=old?0:DEFS.belt.cost;
       const next=cells[i+1],previous=cells[i-1],a=next?p:previous,b=next||p;
       if(a&&b){const dx=b.x-a.x,dy=b.y-a.y;heading=dx===1?0:dy===1?1:dx===-1?2:dy===-1?3:dir;}
