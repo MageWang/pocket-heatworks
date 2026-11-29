@@ -1,14 +1,16 @@
 import {DEFS,ITEMS,TECHS,ORDERS,DIRECTIONS,freshState,at,place,remove,tick,advance,claimOrder,unlock,oreAt,coalAt,total,canPlace,validateState,restoreBlueprint} from './engine.js';
 import {svg,hydrateIcons,drawMachine,drawOre,iconCanvas} from './art.js';
 import {saveGame,loadGame} from './storage.js';
-import {inputItem,hasInput,hasOutput,edit,undoEdit,previewPlace,placeDevice,previewMove,moveDevice,rotateDevice,removeDevice,suggestDirection,planConnection,connectDevices,layPath} from './editor.js?v=0.4.0';
-import {dragIntent,movedEnough,moveTarget,navigationSnapshot,samePair,loadInputSettings,saveInputSettings} from './gestures.js?v=0.4.0';
+import {inputItem,hasInput,hasOutput,edit,undoEdit,previewPlace,placeDevice,previewMove,moveDevice,rotateDevice,removeDevice,suggestDirection,planConnection,connectDevices} from './editor.js?v=0.5.0';
+import {dragIntent,movedEnough,moveTarget,navigationSnapshot,samePair,loadInputSettings,saveInputSettings} from './gestures.js?v=0.5.0';
+import {lineCells,rectangleCells,previewBuildBatch,buildDevices,previewRemoveBatch,removeDevices} from './batch.js?v=0.5.0';
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=0)=>n>=100000?`${(n/1000).toFixed(1)}K`:n.toLocaleString('en-US',{maximumFractionDigits:d});
 const compact=n=>n>=1000000?`${(n/1000000).toFixed(1)}M`:n>=1000?`${(n/1000).toFixed(1)}K`:fmt(n);
 let state=freshState(),selected=null,tool=null,direction=0,ghost=null,moving=null,hover=null,category='all',heatView=false,undo=[],pathPreview=[],storageOK=true,busy=false,toastTimer,hiddenAt=0;
 let directionLocked=false,connection=null,connectionPreview=null,dragGhost=null,inspectionKey='';
 let inputSettings=loadInputSettings(),navigating=false,panHintShown=false;
+let removing=false,buildStyle='single',batch=null;
 let motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas=$('factory-canvas'),ctx=canvas.getContext('2d'),TILE=56;
 let camera={x:0,y:0,zoom:1},width=600,height=450,dpr=1,drag=null,pointers=new Map(),pinch=null;
@@ -39,26 +41,34 @@ function renderBuildings(){
 }
 function renderQuickbuild(){const bar=$('quickbuild');bar.innerHTML='';const favorites=['miner','belt','furnace','assembler'];if(tool&&!favorites.includes(tool))favorites[3]=tool;for(const id of favorites){const d=DEFS[id],btn=document.createElement('button');btn.className='quickbuild-item'+(tool===id?' active':'');btn.setAttribute('aria-pressed',String(tool===id));btn.setAttribute('aria-label',`${d.name}，${d.cost} C，點一下選取並連續建造`);btn.innerHTML=`<span class="quickbuild-art"></span><span>${d.name}</span><small>${d.cost} C</small>`;btn.querySelector('.quickbuild-art').append(iconCanvas(id,36));btn.onclick=()=>tool===id?cancelTool():chooseTool(id);bar.append(btn);}const all=document.createElement('button');all.className='quickbuild-item quickbuild-all';all.id='all-buildings';all.setAttribute('aria-label','開啟全部建築');all.innerHTML=`<span class="quickbuild-art">${svg('grid')}</span><span>全部</span><small>建築選單</small>`;all.onclick=()=>sheet('build');bar.append(all);}
 document.querySelectorAll('[data-category]').forEach(btn=>btn.onclick=()=>{category=btn.dataset.category;document.querySelectorAll('[data-category]').forEach(el=>{el.classList.toggle('active',el===btn);el.setAttribute('aria-selected',String(el===btn));});renderBuildings();});
-function chooseTool(id){tool=id;selected=null;moving=null;ghost=null;pathPreview=[];connection=null;connectionPreview=null;directionLocked=false;closeSheet();if(TILE*camera.zoom<48)zoomAt(48/(TILE*camera.zoom));renderBuildings();renderInspector();updateHint();canvas.classList.add('building-mode');notify(`${DEFS[id].name} · 點格子立即建造，可連續放置`);}
-function cancelTool(){tool=null;moving=null;ghost=null;pathPreview=[];connection=null;connectionPreview=null;dragGhost=null;canvas.classList.remove('building-mode');renderBuildings();renderInspector();updateHint();}
+function chooseTool(id){if(pointers.size||drag||navigating)abortPointerGesture(true);removing=false;batch=null;buildStyle=id==='belt'?'line':'single';tool=id;selected=null;moving=null;ghost=null;pathPreview=[];connection=null;connectionPreview=null;directionLocked=false;closeSheet();if(TILE*camera.zoom<48)zoomAt(48/(TILE*camera.zoom));renderBuildings();renderInspector();updateHint();canvas.classList.add('building-mode');notify(`${DEFS[id].name} · ${id==='belt'?'拖曳預覽鋪線，再按建造':'點格子建造；選「拉線建造」可一次放多個'}`);}
+function cancelTool(){if(pointers.size||drag||navigating)abortPointerGesture(true);tool=null;removing=false;batch=null;moving=null;ghost=null;pathPreview=[];connection=null;connectionPreview=null;dragGhost=null;canvas.classList.remove('building-mode');renderBuildings();renderInspector();updateHint();}
 function updateHint(){
  const box=$('build-hint');
- if(connection){box.hidden=false;box.textContent=connectionPreview?.error||`連接產線 · ${connectionPreview?`${connectionPreview.count} 格 / ${connectionPreview.cost} C，放開即鋪設`:'拖到設備進料口，或點選目的地'}`;}
+ if(batch){box.hidden=false;box.textContent=batch.plan.error||`${batch.kind==='remove'?'紅色設備將拆除':'虛線設備將建造'} · 放開後按底部確認`;}
+ else if(removing){box.hidden=false;box.textContent='拆除模式 · 點設備或拖曳框選，再按底部確認；雙指操作鏡頭';}
+ else if(connection){box.hidden=false;box.textContent=connectionPreview?.error||`連接產線 · ${connectionPreview?`${connectionPreview.count} 格 / ${connectionPreview.cost} C，放開即鋪設`:'拖到設備進料口，或點選目的地'}`;}
  else if(dragGhost){box.hidden=false;box.textContent=dragGhost.error?`${dragGhost.error} · 放開會留在原位`:dragGhost.unchanged?'拖本體搬設備 · 雙指移動畫面':'放開即移動 · 可撤銷';}
  else if(moving){box.hidden=false;box.textContent='點選新的位置即可移動，點「瀏覽」取消';}
- else if(tool){box.hidden=false;box.textContent=`${DEFS[tool].name} · ${DEFS[tool].cost} C · ${tool==='belt'?'拖曳鋪線，放開即完成':'點格子即建造'} · 可撤銷`;}
+ else if(tool){box.hidden=false;box.textContent=`${DEFS[tool].name} · ${DEFS[tool].cost} C · ${buildStyle==='line'?'拖曳預覽，再按底部建造':'點格子即建造'} · 可撤銷`;}
  else box.hidden=true;
- canvas.classList.toggle('building-mode',!!tool||!!connection||!!moving);
- $('browse-tool').classList.toggle('selected',!tool&&!moving&&!connection);$('direction-label').textContent='朝'+['東','南','西','北'][direction];$('quick-rotate').hidden=!tool;$('quickbuild-instruction').textContent=tool?'點格子立即建造 · 輸送帶可直接替換':connection?'拖曳連接，或點選目的地':inputSettings.oneHandPan?'選設備點格子；搬移先點選再拖曳':'選設備點格子；直接拖本體搬移';
+ canvas.classList.toggle('building-mode',!!tool||!!connection||!!moving||removing);canvas.classList.toggle('removing-mode',removing);
+ for(const[id,active]of[['browse-tool',!tool&&!moving&&!connection&&!removing],['build-tool',!!tool],['remove-tool',removing]]){$(id).classList.toggle('selected',active);$(id).setAttribute('aria-pressed',String(active));}
+ $('direction-label').textContent='朝'+['東','南','西','北'][direction];$('quickbuild-instruction').textContent=removing?'點選或框選設備，預覽後確認拆除':tool?'選單點或拉線建造；批次放置前先確認':connection?'拖曳連接，或點選目的地':inputSettings.oneHandPan?'選設備點格子；搬移先點選再拖曳':'選設備點格子；直接拖本體搬移';
 }
 function finishEdit(r){if(r.error){notify(r.error);return false;}if(r.entry)undo.push(r.entry);renderUI();updateHint();persist();notify(`${r.entry?.label||'操作'}完成 · 可撤銷`);return true;}
 function confirmBuild(tile=ghost){if(!tile||!tool)return;const dir=directionLocked?direction:suggestDirection(state,tool,tile.x,tile.y,direction),r=placeDevice(state,tool,tile.x,tile.y,dir);if(finishEdit(r)){selected=null;ghost=null;renderInspector();}}
 function rotate(){
  if(moving)return;
- if(tool){direction=(direction+1)%4;directionLocked=true;updateHint();return;}
+ if(tool){direction=(direction+1)%4;directionLocked=true;if(batch?.kind==='build'){batch.dir=direction;renderInspector();}updateHint();return;}
  if(selected)finishEdit(rotateDevice(state,selected));
 }
 $('browse-tool').onclick=()=>{selected=null;cancelTool();};$('quick-rotate').onclick=rotate;
+$('build-tool').onclick=()=>{if(pointers.size||drag||navigating)abortPointerGesture(true);selected=null;cancelTool();sheet('build');};
+$('remove-tool').onclick=()=>{if(pointers.size||drag||navigating)abortPointerGesture(true);const wasRemoving=removing;selected=null;cancelTool();removing=!wasRemoving;closeSheet();renderInspector();updateHint();if(removing)notify('拆除模式：點設備或拖曳框選，確認後才會拆除');};
+for(const[id,style]of[['build-single','single'],['build-line','line']])$(id).onclick=()=>{if(pointers.size||drag||navigating)abortPointerGesture(true);batch=null;buildStyle=style;renderInspector();updateHint();};
+$('batch-cancel').onclick=()=>{if(pointers.size||drag||navigating)abortPointerGesture(true);batch=null;renderInspector();updateHint();};
+$('batch-confirm').onclick=()=>{if(!batch?.ready||pointers.size||drag||navigating)return;refreshBatch();if(batch.plan.error){renderInspector();updateHint();return;}const pending=batch,r=pending.kind==='remove'?removeDevices(state,pending.ids):buildDevices(state,pending.type,pending.cells,pending.dir);if(!r.error)batch=null;finishEdit(r);renderInspector();};
 function renderUI(){
  const m=state.metrics||freshState().metrics;
  $('cash').innerHTML=`${compact(state.cash)}<span> C</span>`;$('research').innerHTML=`${compact(state.research)}<span> RP</span>`;$('income').textContent=`+${fmt(m.income,1)} / 秒`;
@@ -82,7 +92,9 @@ $('order-chip').onclick=()=>{const order=ORDERS[state.order];if(order&&(state.st
 function renderInspector(){
  const area=$('inspector-content'),b=state.buildings.find(b=>b.id===selected),t=b?.type||tool;
  canvas.classList.toggle('one-hand-pan',inputSettings.oneHandPan);
- $('context-actions').hidden=!b;$('quickbuild').hidden=!!b;$('editor-dock').dataset.mode=b?'device':tool?'build':'browse';$('context-title').textContent=b?`${DEFS[t].name} · ${b.status}`:tool?`建造${DEFS[t].name}`:'快捷建造';$('context-status').textContent=b?'拖本體移動，拖金點連線':tool?`${DEFS[t].cost} C · 點格子放置`:inputSettings.oneHandPan?'單手模式 · 單指移動畫面':'單指拖設備 · 雙指移動畫面';
+ $('context-actions').hidden=!b||!!batch;$('quickbuild').hidden=!!b||!!tool||removing||!!batch;$('build-actions').hidden=!tool||!!batch;$('batch-actions').hidden=!batch;$('remove-instructions').hidden=!removing||!!batch;
+ $('editor-dock').dataset.mode=batch?'batch':removing?'remove':b?'device':tool?'build':'browse';$('context-title').textContent=removing?'拆除模式':b?`${DEFS[t].name} · ${b.status}`:tool?`建造${DEFS[t].name}`:'快捷建造';$('context-status').textContent=removing?'點選或框選 · 雙指移動畫面':b?'拖本體移動，拖金點連線':tool?`${DEFS[t].cost} C · ${buildStyle==='line'?'拖曳預覽，再確認':'點格子立即放置'}`:inputSettings.oneHandPan?'單手模式 · 單指移動畫面':'單指拖設備 · 雙指移動畫面';
+ $('build-single').setAttribute('aria-pressed',String(buildStyle==='single'));$('build-line').setAttribute('aria-pressed',String(buildStyle==='line'));renderBatch();
  if(b){document.querySelector('[data-context=connect]').hidden=!hasOutput(b);document.querySelector('[data-context=rotate]').disabled=!hasInput(b)&&!hasOutput(b);}
  const key=b?`device:${b.id}:${t}`:tool?`tool:${tool}`:'empty';
  if(key!==inspectionKey){
@@ -112,12 +124,12 @@ function updateResearchButtons(){for(const btn of document.querySelectorAll('[da
 $('open-research').onclick=showResearch;$('region-button').onclick=showResearch;
 function showWin(){openModal('小島，再次亮起。',`<p class="modal-lead">區域供電站正式啟動。你的工廠，讓這座島重新開始。</p><div class="offline-grid"><div><span>累計出貨</span><strong>${fmt(state.stats.shipped)} 件</strong></div><div><span>熱能發電</span><strong>${fmt(state.stats.thermalPower)} E</strong></div></div><p>你已完成 MVP Demo 的主要目標。工廠仍會持續運轉，你可以繼續最佳化產線、調整熱能模組，或保存一份滿意的布局。</p><button class="primary-button" id="continue-game">繼續建造</button>`,'ISLAND POWER RESTORED');$('modal-content').dataset.kind='win';$('continue-game').onclick=closeModal;}
 function showHelp(welcome=false){
- openModal('三個操作，開始建造',`<div class="welcome-grid"><div>${svg('build')}<b>選設備，點格子</b><p>立即建造，可連續放置<br>放到輸送帶上會自動替換</p></div><div>${svg('connect')}<b>從金色端點拖出</b><p>拖到目的設備即連接<br>遊戲自動處理轉角與入口</p></div><div>${svg('undo')}<b>做錯，直接撤銷</b><p>底部顯示可撤銷動作<br>整段鋪線一次復原</p></div></div><h3>調整設備</h3><p>直接拖設備本體就能搬移，不需要先選取。底部原位切換旋轉、複製與連線；「更多」可展開庫存、產能與拆除。也能點一次金色出料口，再點目的設備，完成連線。</p><h3>開始研究與熱能</h3><p>開局產線會自動交付零件，累積 5 件後點地圖左上的訂單標籤領獎，即可研究熱能發電。研究室接收工業零件，從組裝機的金色端點拖到研究室即可自動鋪線。</p><div class="thermal-diagram"><div>冷卻塔</div><div>換熱機</div><div>換熱機</div><div>熱源機組</div></div><p>燃料礦點位於平台左下方。熱源與換熱機、換熱機與冷卻塔都需要正交相鄰；過熱會自動降載。</p><h3>手勢與備份</h3><p>單指直接拖設備本體搬移，拖金色端點連線；雙指拖曳平移畫面，捏合縮放。單指拖空白處不移動畫面。第二根手指加入會取消未完成的搬移或鋪線，所有手指離開後才能重新操作。設定可開啟單手模式。選輸送帶後可拖曳鋪設；「瀏覽」可取消建造。桌面保留滑鼠中鍵或 Alt 加拖曳平移；R 旋轉、Ctrl／⌘ Z 撤銷、Esc 取消、空白鍵暫停。</p><p>本機自動存檔，離線最多 8 小時。撤銷保留已賺取的收益；拆除退款若已花掉，恢復設備時需補足資金。領取回收物料、還原布局、匯入或重開遊戲會開始新的撤銷紀錄。</p><button class="primary-button" id="start-game">回到工廠</button>`,'DIRECT TOUCH · VERSION 0.4');
+ openModal('三個操作，開始建造',`<div class="welcome-grid"><div>${svg('build')}<b>選設備，點格子</b><p>立即建造，可連續放置<br>放到輸送帶上會自動替換</p></div><div>${svg('connect')}<b>從金色端點拖出</b><p>拖到目的設備即連接<br>遊戲自動處理轉角與入口</p></div><div>${svg('undo')}<b>做錯，直接撤銷</b><p>底部顯示可撤銷動作<br>整批建造與拆除一次復原</p></div></div><h3>調整設備</h3><p>直接拖設備本體就能搬移，不需要先選取。底部原位切換旋轉、複製與連線；底部可直接按「拆除」；「更多」可展開庫存與產能。也能點一次金色出料口，再點目的設備，完成連線。</p><h3>開始研究與熱能</h3><p>開局產線會自動交付零件，累積 5 件後點地圖左上的訂單標籤領獎，即可研究熱能發電。研究室接收工業零件，從組裝機的金色端點拖到研究室即可自動鋪線。</p><div class="thermal-diagram"><div>冷卻塔</div><div>換熱機</div><div>換熱機</div><div>熱源機組</div></div><p>燃料礦點位於平台左下方。熱源與換熱機、換熱機與冷卻塔都需要正交相鄰；過熱會自動降載。</p><h3>手勢與備份</h3><p>單指直接拖設備本體搬移，拖金色端點連線；雙指拖曳平移畫面，捏合縮放。單指拖空白處不移動畫面。第二根手指加入會取消未完成的搬移或鋪線，所有手指離開後才能重新操作。設定可開啟單手模式。選設備後可切換「單點建造」或「拉線建造」。拉線拖曳先預覽數量與費用，再按「建造 N 個」；輸送帶也會先預覽再確認。底部「拆除」可輕點選一個或拖曳框選多個，確認退款與回收物料後按「拆除 N 個」。紅色選區與虛線建築在確認前都不會改變工廠；「取消選區」可重新選擇，「瀏覽」退出模式。整批操作可一次撤銷。桌面保留滑鼠中鍵或 Alt 加拖曳平移；R 旋轉、Ctrl／⌘ Z 撤銷、Esc 取消、空白鍵暫停。</p><p>本機自動存檔，離線最多 8 小時。撤銷保留已賺取的收益；拆除退款若已花掉，恢復設備時需補足資金。領取回收物料、還原布局、匯入或重開遊戲會開始新的撤銷紀錄。</p><button class="primary-button" id="start-game">回到工廠</button>`,'BATCH EDIT · VERSION 0.5');
  $('modal-content').dataset.kind='help';$('start-game').onclick=()=>{closeModal();try{localStorage.setItem('heatworks-welcomed','1');}catch{}};
 }
 $('help-button').onclick=()=>showHelp();
 function showSettings(){
- openModal('工廠設定與存檔',`<p>進度儲存在這個瀏覽器中。清除網站資料或更換裝置前，請先匯出備份。</p><p class="settings-note ${!storageOK?'storage-warning':''}" id="storage-status">${storageOK?'自動存檔已啟用，每 15 秒及重要操作後儲存。':'目前無法寫入本機儲存，請立即匯出備份。'}</p><div class="settings-actions"><button class="secondary-button" id="export-save">匯出存檔 JSON</button><button class="secondary-button" id="import-save">匯入存檔</button><button class="secondary-button" id="save-blueprint">儲存目前布局</button><button class="secondary-button" id="restore-blueprint" ${!state.blueprint?'disabled':''}>還原已儲存布局</button></div><p class="settings-note">布局僅保存設備與方向，還原會按建築差額結算資金，設備中的物料進入回收庫，可在倉庫領回。資金、科技、訂單與已賺取收益不會回溯。</p><label class="modal-controls"><input type="checkbox" id="motion-toggle" ${motion?'checked':''}>降低動畫效果</label><div class="settings-actions"><button class="secondary-button danger" id="reset-game">重新開始 Demo</button></div><p class="settings-note">目前版本：0.4.0 · 十種設備、五項研究、十筆訂單。MVP 使用本機存檔，尚未加入雲端同步與音效。</p>`,'SETTINGS & BACKUP');
+ openModal('工廠設定與存檔',`<p>進度儲存在這個瀏覽器中。清除網站資料或更換裝置前，請先匯出備份。</p><p class="settings-note ${!storageOK?'storage-warning':''}" id="storage-status">${storageOK?'自動存檔已啟用，每 15 秒及重要操作後儲存。':'目前無法寫入本機儲存，請立即匯出備份。'}</p><div class="settings-actions"><button class="secondary-button" id="export-save">匯出存檔 JSON</button><button class="secondary-button" id="import-save">匯入存檔</button><button class="secondary-button" id="save-blueprint">儲存目前布局</button><button class="secondary-button" id="restore-blueprint" ${!state.blueprint?'disabled':''}>還原已儲存布局</button></div><p class="settings-note">布局僅保存設備與方向，還原會按建築差額結算資金，設備中的物料進入回收庫，可在倉庫領回。資金、科技、訂單與已賺取收益不會回溯。</p><label class="modal-controls"><input type="checkbox" id="motion-toggle" ${motion?'checked':''}>降低動畫效果</label><div class="settings-actions"><button class="secondary-button danger" id="reset-game">重新開始 Demo</button></div><p class="settings-note">目前版本：0.5.0 · 十種設備、五項研究、十筆訂單。MVP 使用本機存檔，尚未加入雲端同步與音效。</p>`,'SETTINGS & BACKUP');
  $('modal-content').dataset.kind='settings';$('motion-toggle').checked=!motion;$('motion-toggle').onchange=e=>{motion=!e.target.checked;};const controls=document.createElement('section');controls.className='gesture-settings';controls.innerHTML='<h3>觸控操作</h3><label class="modal-controls"><input type="checkbox" id="one-hand-pan">啟用單手操作</label><p id="gesture-description"></p>';$('modal-content').insertBefore(controls,$('motion-toggle').parentElement);const describe=()=>$('gesture-description').textContent=inputSettings.oneHandPan?'單指可移動畫面；搬設備時先點選，再拖曳。雙指仍可平移與縮放。':'直接拖設備本體即可搬移；空白處單指拖曳不動，雙指拖曳平移、捏合縮放。';$('one-hand-pan').checked=inputSettings.oneHandPan;describe();$('one-hand-pan').onchange=e=>{inputSettings={oneHandPan:e.target.checked};const saved=saveInputSettings(null,inputSettings);describe();renderInspector();notify(saved?'操作偏好已儲存於此瀏覽器':'操作已切換，本次有效；瀏覽器無法儲存偏好');};const help=document.createElement('button');help.className='secondary-button';help.textContent='查看操作說明';help.onclick=()=>showHelp();$('modal-content').append(help);
  $('export-save').onclick=exportSave;$('import-save').onclick=()=>$('import-file').click();
  $('save-blueprint').onclick=()=>{state.blueprint=state.buildings.map(({type,x,y,dir})=>({type,x,y,dir}));persist();notify('目前布局已儲存');showSettings();};
@@ -144,9 +156,10 @@ $('heat-toggle').onclick=()=>{heatView=!heatView;$('heat-toggle').setAttribute('
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=localPoint(e);zoomAt(Math.exp(-e.deltaY*.001),p.x,p.y);},{passive:false});
 function clickTile(tile){
  if(busy)return;
+ if(removing){stageBatch('remove',tile,tile,true);return;}
  if(connection){finishConnection(tile);return;}
  if(moving){const r=moveDevice(state,moving,tile.x,tile.y);if(finishEdit(r)){moving=null;updateHint();}return;}
- if(tool){confirmBuild(tile);return;}
+ if(tool){if(buildStyle==='line')stageBatch('build',tile,tile,true);else confirmBuild(tile);return;}
  if(tile.x===8&&tile.y===2){notify('出貨站：將金屬板或工業零件沿輸送帶送進來，自動出售並累積訂單。');return;}
  if(tile.x<0||tile.y<0||tile.x>=12||tile.y>=12)return;
  const b=at(state,tile.x,tile.y);
@@ -154,17 +167,24 @@ function clickTile(tile){
  if(tile.x>=state.size||tile.y>=state.size){notify('這塊平台尚未開放，可在「研究」解鎖擴建');return;}
  selected=null;renderInspector();if(oreAt(tile.x,tile.y)||coalAt(tile.x,tile.y)){chooseTool('miner');notify('採掘機已選好，再點礦點即可建造');}
 }
-function pathBetween(a,b){const result=[];let x=a.x,y=a.y;result.push({x,y});while(x!==b.x){x+=Math.sign(b.x-x);result.push({x,y});}while(y!==b.y){y+=Math.sign(b.y-y);result.push({x,y});}return result;}
-function confirmPath(path){
- const first=at(state,path[0].x,path[0].y),last=path.at(-1),dest=at(state,last.x,last.y);
- const options={fallback:direction,sourceId:first&&hasOutput(first)?first.id:null,target:(dest&&hasInput(dest))||(last.x===8&&last.y===2)?last:null};
- finishEdit(layPath(state,path,options));pathPreview=[];ghost=null;updateHint();
+function stageBatch(kind,a,b,ready=false){
+ const end={x:Math.max(0,Math.min(11,b.x)),y:Math.max(0,Math.min(11,b.y))};
+ const cells=kind==='remove'?rectangleCells(a,end):tool==='belt'&&a.x>=0&&a.y>=0&&a.x<12&&a.y<12?pathBetween(a,end):lineCells(a,end);
+ batch={kind,type:tool,dir:direction,cells,ids:kind==='remove'?cells.map(p=>at(state,p.x,p.y)?.id).filter(id=>id!==undefined):null,ready};ghost=null;pathPreview=[];renderInspector();updateHint();
 }
+function refreshBatch(){if(batch)batch.plan=batch.kind==='remove'?previewRemoveBatch(state,batch.ids):previewBuildBatch(state,batch.type,batch.cells,batch.dir);}
+function renderBatch(){
+ if(!batch)return;refreshBatch();const p=batch.plan,isRemove=batch.kind==='remove';
+ $('batch-summary').textContent=`${p.count} 個${isRemove?'設備':DEFS[batch.type].name} · ${isRemove?'退款 '+fmt(p.refund):'費用 '+fmt(p.cost)} C${isRemove&&p.items?' · 物料回收 '+fmt(p.items)+' 件':''}${p.error?'\n'+p.error:''}`;
+ $('batch-confirm').textContent=`${isRemove?'拆除':'建造'} ${p.count} 個`;$('batch-confirm').disabled=!batch.ready||!!p.error;$('batch-confirm').classList.toggle('danger',isRemove);updateHint();
+}
+function pathBetween(a,b){const result=[];let x=a.x,y=a.y;result.push({x,y});while(x!==b.x){x+=Math.sign(b.x-x);result.push({x,y});}while(y!==b.y){y+=Math.sign(b.y-y);result.push({x,y});}return result;}
 function finishConnection(tile){if(!connection)return;const r=connectDevices(state,connection.sourceId,tile);if(r.error){notify(r.error);connectionPreview=null;pathPreview=[];updateHint();return;}connection=null;connectionPreview=null;pathPreview=[];finishEdit(r);}
 function portPosition(b,kind='out'){const[dx,dy]=DIRECTIONS[b.dir],sign=kind==='out'?1:-1;return{x:(b.x+.5+dx*.40*sign)*TILE,y:(b.y+.5+dy*.40*sign)*TILE};}
 function hitOutput(p){const candidates=state.buildings.filter(hasOutput).sort((a,b)=>(a.id===selected?-1:0)-(b.id===selected?-1:0));for(const b of candidates){if(b.type==='belt'&&b.id!==selected)continue;const out=portPosition(b);if(Math.hypot(camera.x+out.x*camera.zoom-p.x,camera.y+out.y*camera.zoom-p.y)<=Math.max(11,9*camera.zoom))return b;}return null;}
 function abortPointerGesture(clearPointers=false){
  const before=drag?.before;if(before){selected=before.selected;tool=before.tool;}
+ if(['build','belt','remove'].includes(drag?.kind))batch=null;
  drag=null;pathPreview=[];dragGhost=null;connectionPreview=null;connection=null;moving=null;canvas.classList.remove('dragging-device');
  if(clearPointers){pointers.clear();navigating=false;pinch=null;}
  renderBuildings();renderInspector();updateHint();
@@ -174,7 +194,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(pointers.size>=2){if(!navigating)abortPointerGesture();navigating=true;pinch=navigationSnapshot(pointers);return;}
  if(navigating)return;
  const tile=tileFromPoint(p.x,p.y),b=at(state,tile.x,tile.y),port=(!tool||tool==='belt')&&!e.altKey&&e.button!==1?hitOutput(p):null;
- const before={selected,tool},kind=dragIntent({panShortcut:e.button===1||e.altKey,port:!!port,tool,buildingId:b?.id??null,selectedId:selected,connecting:!!connection,oneHandPan:inputSettings.oneHandPan});
+ const before={selected,tool},kind=dragIntent({panShortcut:e.button===1||e.altKey,port:!!port,tool,buildingId:b?.id??null,selectedId:selected,connecting:!!connection,oneHandPan:inputSettings.oneHandPan,removing,lineBuild:buildStyle==='line'});
  if(kind==='connect'){selected=port.id;tool=null;moving=null;connection={sourceId:port.id};connectionPreview=null;renderBuildings();renderInspector();updateHint();}
  if(kind==='move'){selected=b.id;renderInspector();}
  drag={start:p,last:p,tile,moved:false,kind,id:e.pointerId,buildingId:b?.id,before,panShortcut:e.button===1||e.altKey};
@@ -190,7 +210,8 @@ canvas.addEventListener('pointermove',e=>{
  if(drag.moved){
   if(drag.kind==='pan'){const previous=wasMoved?drag.last:drag.start;camera.x+=p.x-previous.x;camera.y+=p.y-previous.y;}
   if(drag.kind==='idle'&&!panHintShown&&!tool){panHintShown=true;notify('雙指拖曳可移動畫面；設定中可開啟單手模式');}
-  if(drag.kind==='belt'){pathPreview=pathBetween(drag.tile,hover);const cost=pathPreview.filter(v=>!at(state,v.x,v.y)&&!(v.x===8&&v.y===2)).length*5;$('build-hint').hidden=false;$('build-hint').textContent=`鋪線 ${pathPreview.length} 格 · ${cost} C · 放開即完成，整段可撤銷`;}
+  if(drag.kind==='belt'||drag.kind==='build')stageBatch('build',drag.tile,hover);
+  if(drag.kind==='remove')stageBatch('remove',drag.tile,hover);
   if(drag.kind==='connect'){connectionPreview=planConnection(state,connection.sourceId,hover);pathPreview=connectionPreview.path||[];updateHint();}
   if(drag.kind==='move'){const target=moveTarget(drag.tile,drag.start,p,camera.zoom,TILE);dragGhost={id:drag.buildingId,...target,...previewMove(state,drag.buildingId,target.x,target.y)};canvas.classList.add('dragging-device');updateHint();}
  }
@@ -200,7 +221,7 @@ canvas.addEventListener('pointerup',e=>{
  pointers.delete(e.pointerId);if(navigating){pinch=navigationSnapshot(pointers);if(!pointers.size){navigating=false;pinch=null;}return;}
  if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
  if(!d.moved){if(d.panShortcut)return;if(d.kind==='connect'){notify('點選目的地，或從金色端點拖到另一台設備');return;}clickTile(d.tile);}
- else if(d.kind==='belt'&&pathPreview.length>1)confirmPath([...pathPreview]);
+ else if(['belt','build','remove'].includes(d.kind))stageBatch(d.kind==='remove'?'remove':'build',d.tile,tileFromPoint(d.last.x,d.last.y),true);
  else if(d.kind==='connect')finishConnection(tileFromPoint(d.last.x,d.last.y));
  else if(d.kind==='move'){const target=dragGhost;dragGhost=null;canvas.classList.remove('dragging-device');if(target&&!target.unchanged){if(target.error)notify(`${target.error}，設備留在原位`);else finishEdit(moveDevice(state,d.buildingId,target.x,target.y));}renderInspector();updateHint();}
 });
@@ -256,7 +277,7 @@ function draw(time){
   if(hasInput(b)&&focused)paintPort(b,'in',true);
  }
  if(connectionPreview?.path){ctx.strokeStyle=connectionPreview.error?'#e5a783':'#e5c387';ctx.lineWidth=3;ctx.setLineDash([5,5]);ctx.beginPath();connectionPreview.path.forEach((p,i)=>i?ctx.lineTo((p.x+.5)*TILE,(p.y+.5)*TILE):ctx.moveTo((p.x+.5)*TILE,(p.y+.5)*TILE));ctx.stroke();ctx.setLineDash([]);}
- const previews=pathPreview.length?pathPreview:ghost?[ghost]:hover&&tool?[hover]:[];
+ const previews=batch||removing?[]:pathPreview.length?pathPreview:ghost?[ghost]:hover&&tool?[hover]:[];
  for(let i=0;i<previews.length;i++){
   const p=previews[i],old=at(state,p.x,p.y),isPath=pathPreview.length>0,type=isPath?'belt':tool;if(!type)continue;
   if(isPath&&((old&&old.type!=='belt')||(p.x===8&&p.y===2)))continue;
@@ -264,6 +285,10 @@ function draw(time){
   const error=isPath?(connectionPreview?.error||(!old&&canPlace(state,'belt',p.x,p.y))):previewPlace(state,type,p.x,p.y,dir).error;
   ctx.fillStyle=error?'#df8b652a':'#e5c38725';ctx.fillRect(p.x*TILE,p.y*TILE,TILE,TILE);ctx.strokeStyle=error?'#c88967':'#e5c387';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.strokeRect(p.x*TILE+2,p.y*TILE+2,TILE-4,TILE-4);ctx.setLineDash([]);ctx.globalAlpha=.65;drawMachine(ctx,type,p.x*TILE+4,p.y*TILE+4,TILE-8,dir<0?direction:dir,true,visualTime);ctx.globalAlpha=1;
   if(!isPath){const preview={type,x:p.x,y:p.y,dir,id:-1};if(hasOutput(preview))paintPort(preview,'out',true);if(hasInput(preview))paintPort(preview,'in',true);}
+ }
+ if(batch){
+  if(batch.kind==='remove'&&batch.cells.length){const xs=batch.cells.map(p=>p.x),ys=batch.cells.map(p=>p.y),x=Math.min(...xs)*TILE,y=Math.min(...ys)*TILE,w=(Math.max(...xs)-Math.min(...xs)+1)*TILE,h=(Math.max(...ys)-Math.min(...ys)+1)*TILE;ctx.fillStyle='#e98d8515';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#ec9c92';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.strokeRect(x+1,y+1,w-2,h-2);ctx.setLineDash([]);}
+  for(const p of batch.plan.cells){const x=p.x*TILE,y=p.y*TILE,bad=!!p.error||!!batch.plan.error,remove=batch.kind==='remove';ctx.fillStyle=remove?'#dc685755':bad?'#df8b6540':'#b9d8a83a';ctx.fillRect(x+1,y+1,TILE-2,TILE-2);ctx.strokeStyle=remove||bad?'#f2a39b':'#d5e6bb';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.strokeRect(x+2,y+2,TILE-4,TILE-4);ctx.setLineDash([]);if(remove){ctx.beginPath();ctx.moveTo(x+18,y+18);ctx.lineTo(x+TILE-18,y+TILE-18);ctx.moveTo(x+TILE-18,y+18);ctx.lineTo(x+18,y+TILE-18);ctx.stroke();}else{ctx.globalAlpha=.65;drawMachine(ctx,batch.type,x+4,y+4,TILE-8,p.dir,true,visualTime);ctx.globalAlpha=1;}}
  }
  if(dragGhost){const b=state.buildings.find(v=>v.id===dragGhost.id);if(b){const x=dragGhost.x*TILE,y=dragGhost.y*TILE;ctx.fillStyle=dragGhost.error?'#df8b6533':'#e5c38733';ctx.fillRect(x,y,TILE,TILE);ctx.strokeStyle=dragGhost.error?'#eca583':'#ebd298';ctx.lineWidth=2;ctx.setLineDash([4,3]);ctx.strokeRect(x+2,y+2,TILE-4,TILE-4);ctx.setLineDash([]);ctx.globalAlpha=.7;drawMachine(ctx,b.type,x+4,y+4,TILE-8,b.dir,true,visualTime);ctx.globalAlpha=1;}}
  if(hover&&!tool&&hover.x>=0&&hover.y>=0&&hover.x<s&&hover.y<s){ctx.strokeStyle='#c7d8ad66';ctx.lineWidth=1.5;ctx.strokeRect(hover.x*TILE+2,hover.y*TILE+2,TILE-4,TILE-4);}

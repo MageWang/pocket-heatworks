@@ -1,9 +1,11 @@
 export const DRAG_THRESHOLD = 8;
 export const INPUT_SETTINGS_KEY = 'pocket-heatworks-input-v1';
 
-export function dragIntent({panShortcut=false,port=false,tool=null,buildingId=null,selectedId=null,connecting=false,oneHandPan=false}={}){
+export function dragIntent({panShortcut=false,port=false,tool=null,buildingId=null,selectedId=null,connecting=false,oneHandPan=false,removing=false,lineBuild=false}={}){
   if(panShortcut)return 'pan';
+  if(removing)return 'remove';
   if(port)return 'connect';
+  if(lineBuild&&tool)return tool==='belt'?'belt':'build';
   if(tool==='belt')return 'belt';
   if(!tool&&!connecting&&buildingId!==null)return oneHandPan&&buildingId!==selectedId?'pan':'move';
   if(oneHandPan&&!tool&&!connecting)return 'pan';

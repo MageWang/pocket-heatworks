@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#13221f"><meta name="description" content="在口袋裡打造你的自動化工廠。規劃產線、調配熱能，讓小島重新亮起。">
 <title>口袋熱能工廠 · Pocket Heatworks</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg"><link rel="stylesheet" href="./style.css?v=0.4.0">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg"><link rel="stylesheet" href="./style.css?v=0.5.0">
 </head>
 <body>
 <div class="game-shell">
 <header class="topbar">
-<a class="brand" href="./" aria-label="口袋熱能工廠首頁"><span data-icon="core"></span><strong>口袋熱能工廠</strong><small>0.4</small></a>
+<a class="brand" href="./" aria-label="口袋熱能工廠首頁"><span data-icon="core"></span><strong>口袋熱能工廠</strong><small>0.5</small></a>
 <div class="resource-bar" aria-label="工廠資源">
 <div class="resource cash"><span class="resource-label">資金</span><strong id="cash">900<span> C</span></strong><small id="income" class="sr-only">+0.6 / 秒</small></div>
 <div class="resource"><span class="resource-label">研究</span><strong id="research">0<span> RP</span></strong></div>
@@ -43,10 +43,10 @@
 </aside></div>
 <footer class="editor-dock" id="editor-dock" aria-label="建造與操作工具">
 <div class="context-summary"><strong id="context-title">快捷建造</strong><span id="context-status">選設備，點格子即建造</span></div>
-<div class="dock-tool-slot"><div class="quickbuild" id="quickbuild" aria-label="常用建築"></div><div class="context-actions" id="context-actions" hidden><button data-context="rotate"><span data-icon="rotate"></span>旋轉</button><button data-context="copy"><span data-icon="package"></span>複製</button><button data-context="connect"><span data-icon="connect"></span>連線</button><button data-context="details"><span data-icon="settings"></span>更多</button></div></div>
-<div class="dock-utility"><button id="browse-tool" class="selected"><span data-icon="cursor"></span><span>瀏覽</span></button><button id="quick-rotate" hidden><span data-icon="rotate"></span><span id="direction-label">朝東</span></button><button id="undo-action" disabled><span data-icon="undo"></span><span id="undo-label">尚無可撤銷操作</span></button><span id="status-text" class="dock-status">產線自動運作中</span><div class="simulation-actions"><button id="pause-button" aria-label="暫停模擬"><span data-icon="pause"></span></button><button id="speed-button" aria-label="切換模擬速度">1×</button></div></div><span id="quickbuild-instruction" class="sr-only">點選設備後，可連續點格子放置</span>
+<div class="dock-tool-slot"><div class="quickbuild" id="quickbuild" aria-label="常用建築"></div><div class="context-actions" id="context-actions" hidden><button data-context="rotate"><span data-icon="rotate"></span>旋轉</button><button data-context="copy"><span data-icon="package"></span>複製</button><button data-context="connect"><span data-icon="connect"></span>連線</button><button data-context="remove" class="danger"><span data-icon="trash"></span>拆除</button><button data-context="details"><span data-icon="settings"></span>更多</button></div><div class="build-actions" id="build-actions" hidden aria-label="建造方式"><button id="build-single" aria-pressed="true">單點建造</button><button id="build-line" aria-pressed="false">拉線建造</button><button id="quick-rotate"><span data-icon="rotate"></span><span id="direction-label">朝東</span></button></div><div class="batch-actions" id="batch-actions" hidden><span id="batch-summary" role="status" aria-live="polite"></span><button id="batch-confirm">確認</button><button id="batch-cancel">取消選區</button></div><div class="remove-instructions" id="remove-instructions" hidden><span data-icon="trash"></span><span>點設備選一個，拖曳框選多個<br><small>預覽後按「拆除」，整批可撤銷</small></span></div></div>
+<div class="dock-utility"><button id="browse-tool" class="selected" aria-pressed="true"><span data-icon="cursor"></span><span>瀏覽</span></button><button id="build-tool" aria-pressed="false"><span data-icon="build"></span><span>建造</span></button><button id="remove-tool" aria-pressed="false"><span data-icon="trash"></span><span>拆除</span></button><button id="undo-action" disabled><span data-icon="undo"></span><span id="undo-label">尚無可撤銷操作</span></button><span id="status-text" class="dock-status">產線自動運作中</span><div class="simulation-actions"><button id="pause-button" aria-label="暫停模擬"><span data-icon="pause"></span></button><button id="speed-button" aria-label="切換模擬速度">1×</button></div></div><span id="quickbuild-instruction" class="sr-only">點選設備後，可連續點格子放置</span>
 </footer></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div><div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
 <dialog id="modal"><div class="modal-header"><div><span class="eyebrow" id="modal-eyebrow">POCKET HEATWORKS</span><h2 id="modal-title"></h2></div><button id="close-modal" class="icon-button" aria-label="關閉視窗"><span data-icon="close"></span></button></div><div id="modal-content"></div></dialog>
-<input type="file" id="import-file" accept=".json,application/json" hidden><script type="module" src="./app.js?v=0.4.0"></script>
+<input type="file" id="import-file" accept=".json,application/json" hidden><script type="module" src="./app.js?v=0.5.0"></script>
 </body></html>
