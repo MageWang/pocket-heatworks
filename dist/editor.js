@@ -1,4 +1,4 @@
-import {DEFS,DIRECTIONS,ITEMS,at,place,remove,oreAt,coalAt,total,validateState} from './engine.js?v=0.7.0';
+import {DEFS,DIRECTIONS,ITEMS,at,place,remove,oreAt,coalAt,total,validateState} from './engine.js?v=0.8.0';
 
 export const inputItem = type => ({furnace:'ore',assembler:'plate',lab:'part',reactor:'coal'})[type] || null;
 export const hasOutput = b => ['miner','belt','warehouse','furnace','assembler'].includes(b.type);
@@ -37,7 +37,6 @@ export function undoEdit(s,entry){
     if((trial.recovery[k]||0)<n)return {error:'回收物料已領取，這次操作無法復原'};
     trial.recovery[k]=(trial.recovery[k]||0)-n;
   }
-  if(!trial.buildings.some(b=>b.type==='solar'))return {error:'至少需要保留一片太陽能板'};
   try{validateState(trial);}catch{return {error:'原本位置已被占用，無法復原'};}
   Object.assign(s,trial);return {label:entry.label};
 }

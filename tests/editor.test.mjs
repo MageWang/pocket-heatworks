@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {freshState,place,at,advance,total,validateState} from '../dist/engine.js';
 import {placeDevice,previewPlace,moveDevice,rotateDevice,removeDevice,undoEdit,suggestDirection,planConnection,connectDevices,layPath} from '../dist/editor.js';
 
-function empty(){const s=freshState();s.cash=10000;s.buildings=s.buildings.filter(b=>b.type==='solar');s.tech=['thermal'];return s;}
+function empty(){const s=freshState({scenario:'legacy'});s.cash=10000;s.buildings=s.buildings.filter(b=>b.type==='solar');s.tech=['thermal'];return s;}
 function add(s,type,x,y,dir=0){const r=place(s,type,x,y,dir);assert.ok(!r.error,r.error);return r.building;}
 test('one placement directly creates a device and undo refunds its actual price',()=>{const s=empty(),cash=s.cash,r=placeDevice(s,'furnace',3,3);assert.ok(!r.error);assert.equal(s.cash,cash-80);assert.equal(at(s,3,3).type,'furnace');assert.ok(!undoEdit(s,r.entry).error);assert.equal(s.cash,cash);assert.equal(at(s,3,3),undefined);});
 test('building over a belt replaces it atomically and preserves its inventory on undo',()=>{const s=empty(),belt=add(s,'belt',3,3);belt.inv.ore=2;const original=structuredClone(belt),cash=s.cash;const preview=previewPlace(s,'furnace',3,3);assert.equal(preview.cost,75);assert.equal(preview.replaces,true);assert.deepEqual(at(s,3,3),original);const r=placeDevice(s,'furnace',3,3);assert.equal(s.cash,cash-75);assert.equal(s.recovery.ore,2);assert.equal(at(s,3,3).type,'furnace');assert.ok(!undoEdit(s,r.entry).error);assert.deepEqual(at(s,3,3),original);assert.equal(s.recovery.ore,0);assert.equal(s.cash,cash);});
