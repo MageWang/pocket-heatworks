@@ -20,8 +20,16 @@ export const TECHS = [
   {id:'land12',name:'平台擴建 II',en:'THE BIGGER PICTURE',cost:30,cash:600,requires:'land10',desc:'工業平台擴展為 12 × 12 格。'},
   {id:'final',name:'區域供電站',en:'LIGHT UP THE ISLAND',cost:40,cash:1000,requires:'land12',desc:'需要高效熱源科技與累積出貨 100 零件，完成島嶼供電工程。'}
 ];
+export const TUTORIAL_STEPS = [
+  {action:'build',title:'建造練習倉庫',hint:'選倉庫，在標示的空白格點一下建造。',button:'選倉庫'},
+  {action:'move',title:'搬移練習倉庫',hint:'先回到瀏覽，拖練習倉庫本體到另一個空格。',button:'定位倉庫'},
+  {action:'rotate',title:'旋轉練習倉庫',hint:'點練習倉庫，再按底部「旋轉」。',button:'選取倉庫'},
+  {action:'undo',title:'練習撤銷',hint:'按「撤銷」復原剛才操作；若不可用，先旋轉倉庫一次。',button:'選取倉庫'},
+  {action:'connect',title:'連接練習輸送帶',hint:'選練習倉庫，按「連線」，再點標示空格。',button:'選取倉庫'},
+  {action:'remove',title:'拆除練習倉庫',hint:'回到瀏覽，點練習倉庫，再按「拆除」。',button:'選取倉庫'}
+];
 export const ORDERS = [
-  {name:'第一批工業零件',desc:'將零件沿輸送帶送到東側出貨站。',goal:5,kind:'shipped',cash:250,research:10},
+  {name:'工廠基本操作',desc:'親手完成建造、搬移、旋轉、撤銷、連線與拆除，領取研究獎勵。',goal:TUTORIAL_STEPS.length,kind:'tutorial',cash:250,research:10},
   {name:'工業區開始運轉',desc:'擴大生產，累積交付 15 件零件。',goal:15,kind:'shipped',cash:300,research:10},
   {name:'點亮熱能機組',desc:'使用熱源與換熱機，累積產生 200 電力。',goal:200,kind:'thermalPower',cash:350,research:10},
   {name:'穩定生產線',desc:'累積交付 30 件工業零件。',goal:30,kind:'shipped',cash:350,research:10},
@@ -43,7 +51,7 @@ export function makeBuilding(type,x,y,dir=0,id=1) {
   return {id,type,x,y,dir,inv:{},out:{},progress:0,heat:0,spent:DEFS[type].cost,status:'等待運轉',rate:0,stopped:false};
 }
 export function freshState() {
-  const s={version:VERSION,cash:900,research:0,size:8,tech:[],order:0,nextId:1,buildings:[],stats:{shipped:0,plates:0,thermalPower:0,labResearch:0,soldPower:0,earned:0},seconds:0,paused:false,speed:1,savedAt:Date.now(),recovery:{},blueprint:null};
+  const s={version:VERSION,cash:900,research:0,size:8,tech:[],order:0,tutorial:{step:0,practiceId:null},nextId:1,buildings:[],stats:{shipped:0,plates:0,thermalPower:0,labResearch:0,soldPower:0,earned:0},seconds:0,paused:false,speed:1,savedAt:Date.now(),recovery:{},blueprint:null};
   for(const [t,x,y] of [['solar',0,0],['solar',1,0],['miner',1,2],['belt',2,2],['furnace',3,2],['belt',4,2],['assembler',5,2],['belt',6,2],['belt',7,2]])s.buildings.push(makeBuilding(t,x,y,0,s.nextId++));
   s.metrics={power:16,demand:10,used:10,surplus:6,supply:1,thermal:0,cooling:0,income:0};
   return s;
@@ -187,8 +195,34 @@ export function tick(s) {
   return s;
 }
 export function advance(s,seconds) {for(let i=0;i<Math.min(28800,Math.max(0,Math.floor(seconds)));i++)tick(s);return s;}
+export function repairTutorial(s){
+  s.tutorial??={step:s.order>0?TUTORIAL_STEPS.length:0,practiceId:null};
+  const t=s.tutorial;
+  if(s.order===0&&t.step>0&&t.step<TUTORIAL_STEPS.length&&!s.buildings.some(b=>b.id===t.practiceId&&b.type==='warehouse')){t.step=0;t.practiceId=null;return true;}
+  return false;
+}
+export function recordTutorialAction(s,action,{entry,sourceId}={}){
+  if(s.order!==0||!entry?.changes?.length)return false;
+  const t=s.tutorial??={step:0,practiceId:null},step=TUTORIAL_STEPS[t.step];if(!step||step.action!==action)return false;
+  const current=s.buildings.find(b=>b.id===t.practiceId),same=(b,v)=>b&&v&&b.id===v.id&&b.type===v.type&&b.x===v.x&&b.y===v.y&&b.dir===v.dir;
+  const applied=c=>c.after?s.buildings.some(b=>same(b,c.after)):!s.buildings.some(b=>b.id===c.before?.id);
+  let done=false;
+  if(action==='build'){const c=entry.changes.find(c=>!c.before&&c.after?.type==='warehouse'&&applied(c));if(c){t.practiceId=c.after.id;done=true;}}
+  if(action==='move')done=entry.changes.some(c=>c.before?.id===t.practiceId&&c.after?.id===t.practiceId&&(c.before.x!==c.after.x||c.before.y!==c.after.y)&&applied(c));
+  if(action==='rotate')done=entry.changes.some(c=>c.before?.id===t.practiceId&&c.after?.id===t.practiceId&&c.before.dir!==c.after.dir&&applied(c));
+  if(action==='undo')done=entry.changes.some(c=>c.before?.id===t.practiceId&&c.after?.id===t.practiceId&&same(current,c.before)&&(c.before.x!==c.after.x||c.before.y!==c.after.y||c.before.dir!==c.after.dir));
+  if(action==='connect')done=!!current&&sourceId===t.practiceId&&entry.changes.some(c=>!c.before&&c.after?.type==='belt'&&applied(c));
+  if(action==='remove')done=!current&&entry.changes.some(c=>c.before?.id===t.practiceId&&!c.after&&applied(c));
+  if(done){t.step++;if(t.step===TUTORIAL_STEPS.length)t.practiceId=null;}return done;
+}
+export function orderProgress(s){
+  const order=ORDERS[s.order];if(!order)return {value:0,goal:0,done:false};
+  if(order.kind==='tutorial')repairTutorial(s);
+  const value=order.kind==='tutorial'?s.tutorial.step:s.stats[order.kind]||0;
+  return {value,goal:order.goal,done:value>=order.goal};
+}
 export function claimOrder(s) {
-  const order=ORDERS[s.order];if(!order||(s.stats[order.kind]||0)<order.goal)return {error:'訂單尚未完成'};
+  const order=ORDERS[s.order];if(!order||!orderProgress(s).done)return {error:order?.kind==='tutorial'?'請先親手完成基本操作教學':'訂單尚未完成'};
   s.cash+=order.cash;s.research+=order.research;s.order++;return {order};
 }
 export function unlock(s,id) {
@@ -205,6 +239,9 @@ export function validateState(v) {
   if(!v.metrics||['power','demand','used','surplus','supply','thermal','cooling','income'].some(k=>!Number.isFinite(v.metrics[k])||v.metrics[k]<0)||v.metrics.supply>1)throw new Error('存檔供電資料無效');
   if(![8,10,12].includes(v.size)||!Array.isArray(v.tech)||v.tech.some(t=>!TECHS.some(n=>n.id===t))||!v.stats||!v.recovery)throw new Error('存檔進度無效');
   if(![1,3].includes(v.speed)||typeof v.paused!=='boolean'||!Number.isInteger(v.order)||v.order>ORDERS.length||!Number.isInteger(v.research))throw new Error('存檔設定無效');
+  if(v.tutorial===undefined)v.tutorial={step:v.order>0?TUTORIAL_STEPS.length:0,practiceId:null};
+  if(!v.tutorial||!Number.isInteger(v.tutorial.step)||v.tutorial.step<0||v.tutorial.step>TUTORIAL_STEPS.length||(v.tutorial.practiceId!==null&&(!Number.isInteger(v.tutorial.practiceId)||v.tutorial.practiceId<=0||v.tutorial.practiceId>=v.nextId)))throw new Error('教學進度無效');
+  if(v.tutorial.step>0&&v.tutorial.step<TUTORIAL_STEPS.length&&v.tutorial.practiceId===null)throw new Error('教學練習設備無效');
   if((v.size>=10&&!v.tech.includes('land10'))||(v.size===12&&!v.tech.includes('land12')))throw new Error('平台解鎖資料無效');
   const cells=new Set(),ids=new Set();
   for(const b of v.buildings){
