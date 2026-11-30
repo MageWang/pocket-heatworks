@@ -1,15 +1,15 @@
 import {DEFS,ITEMS,TECHS,ORDERS,DIRECTIONS,freshState,at,place,remove,tick,advance,claimOrder,unlock,oreAt,coalAt,total,canPlace,validateState,restoreBlueprint} from './engine.js';
 import {svg,hydrateIcons,drawMachine,drawOre,iconCanvas} from './art.js';
 import {saveGame,loadGame} from './storage.js';
-import {inputItem,hasInput,hasOutput,edit,undoEdit,previewPlace,placeDevice,previewMove,moveDevice,rotateDevice,removeDevice,suggestDirection,planConnection,connectDevices} from './editor.js?v=0.6.0';
-import {dragIntent,movedEnough,moveTarget,navigationSnapshot,samePair,loadInputSettings,saveInputSettings} from './gestures.js?v=0.6.0';
-import {lineCells,rectangleCells,previewBuildBatch,buildDevices,previewRemoveBatch,removeDevices} from './batch.js?v=0.6.0';
+import {inputItem,hasInput,hasOutput,edit,undoEdit,previewPlace,placeDevice,previewMove,moveDevice,rotateDevice,removeDevice,suggestDirection,planConnection,connectDevices} from './editor.js?v=0.6.1';
+import {dragIntent,movedEnough,moveTarget,navigationSnapshot,samePair} from './gestures.js?v=0.6.1';
+import {lineCells,rectangleCells,previewBuildBatch,buildDevices,previewRemoveBatch,removeDevices} from './batch.js?v=0.6.1';
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=0)=>n>=100000?`${(n/1000).toFixed(1)}K`:n.toLocaleString('en-US',{maximumFractionDigits:d});
 const compact=n=>n>=1000000?`${(n/1000000).toFixed(1)}M`:n>=1000?`${(n/1000).toFixed(1)}K`:fmt(n);
 let state=freshState(),selected=null,tool=null,direction=0,ghost=null,moving=null,hover=null,category='all',heatView=false,undo=[],pathPreview=[],storageOK=true,busy=false,toastTimer,hiddenAt=0;
 let directionLocked=false,connection=null,connectionPreview=null,dragGhost=null,inspectionKey='';
-let inputSettings=loadInputSettings(),navigating=false,panHintShown=false;
+let navigating=false,panHintShown=false;
 let removing=false,buildStyle='single',batch=null;
 let motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas=$('factory-canvas'),ctx=canvas.getContext('2d'),TILE=56;
@@ -92,9 +92,8 @@ $('claim-order').onclick=()=>{const r=claimOrder(state);if(r.error){notify(r.err
 $('order-chip').onclick=()=>{const order=ORDERS[state.order];if(order&&(state.stats[order.kind]||0)>=order.goal)$('claim-order').click();else sheet('orders');};
 function renderInspector(){
  const area=$('inspector-content'),b=state.buildings.find(b=>b.id===selected),t=b?.type||tool;
- canvas.classList.toggle('one-hand-pan',inputSettings.oneHandPan);
  $('context-actions').hidden=!b||!!batch||!!connection;$('quickbuild').hidden=!!b||!!tool||removing||!!batch||!!connection;$('build-actions').hidden=!tool||!!batch;$('batch-actions').hidden=!batch;$('remove-instructions').hidden=!removing||!!batch;$('connection-actions').hidden=!connection;
- $('editor-dock').dataset.mode=batch?'batch':removing?'remove':connection?'connect':b?'device':tool?'build':'browse';$('context-title').textContent=removing?'拆除模式':connection?`連線模式 · ${DEFS[b?.type]?.name||'設備'}`:b?`${DEFS[t].name} · ${b.status}`:tool?`建造${DEFS[t].name}`:'快捷建造';$('context-status').textContent=removing?'點選或框選 · 雙指移動畫面':connection?'點目的地鋪線 · 瀏覽可取消':b?'拖本體搬移 · 按連線接產線':tool?`${DEFS[t].cost} C · ${buildStyle==='line'?'拖曳預覽，再確認':'點格子立即放置'}`:inputSettings.oneHandPan?'拖設備搬移 · 拖空白移鏡頭':'單指拖設備 · 雙指移動畫面';
+ $('editor-dock').dataset.mode=batch?'batch':removing?'remove':connection?'connect':b?'device':tool?'build':'browse';$('context-title').textContent=removing?'拆除模式':connection?`連線模式 · ${DEFS[b?.type]?.name||'設備'}`:b?`${DEFS[t].name} · ${b.status}`:tool?`建造${DEFS[t].name}`:'快捷建造';$('context-status').textContent=removing?'點選或框選 · 雙指移動畫面':connection?'點目的地鋪線 · 瀏覽可取消':b?'拖本體搬移 · 按連線接產線':tool?`${DEFS[t].cost} C · ${buildStyle==='line'?'拖曳預覽，再確認':'點格子立即放置'}`:'單指拖設備 · 雙指移動畫面';
  $('build-single').setAttribute('aria-pressed',String(buildStyle==='single'));$('build-line').setAttribute('aria-pressed',String(buildStyle==='line'));renderBatch();
  if(b){document.querySelector('[data-context=connect]').hidden=!hasOutput(b);document.querySelector('[data-context=rotate]').disabled=!hasInput(b)&&!hasOutput(b);}
  const key=b?`device:${b.id}:${t}`:tool?`tool:${tool}`:'empty';
@@ -125,13 +124,13 @@ function updateResearchButtons(){for(const btn of document.querySelectorAll('[da
 $('open-research').onclick=showResearch;$('region-button').onclick=showResearch;
 function showWin(){openModal('小島，再次亮起。',`<p class="modal-lead">區域供電站正式啟動。你的工廠，讓這座島重新開始。</p><div class="offline-grid"><div><span>累計出貨</span><strong>${fmt(state.stats.shipped)} 件</strong></div><div><span>熱能發電</span><strong>${fmt(state.stats.thermalPower)} E</strong></div></div><p>你已完成 MVP Demo 的主要目標。工廠仍會持續運轉，你可以繼續最佳化產線、調整熱能模組，或保存一份滿意的布局。</p><button class="primary-button" id="continue-game">繼續建造</button>`,'ISLAND POWER RESTORED');$('modal-content').dataset.kind='win';$('continue-game').onclick=closeModal;}
 function showHelp(welcome=false){
- openModal('三個操作，開始建造',`<div class="welcome-grid"><div>${svg('build')}<b>選設備，點格子</b><p>立即建造，可連續放置<br>放到輸送帶上會自動替換</p></div><div>${svg('connect')}<b>選設備，按連線</b><p>再點目的地即接通<br>遊戲自動處理轉角與入口</p></div><div>${svg('undo')}<b>做錯，直接撤銷</b><p>底部顯示可撤銷動作<br>整批建造與拆除一次復原</p></div></div><h3>調整設備</h3><p>直接拖設備本體就能搬移，不需要先選取。底部原位切換旋轉、複製與連線；底部可直接按「拆除」；「更多」可展開庫存與產能。連線需先選設備，再按底部「連線」，最後點目的設備或空格；完成後自動回到瀏覽。</p><h3>開始研究與熱能</h3><p>開局產線會自動交付零件，累積 5 件後點地圖左上的訂單標籤領獎，即可研究熱能發電。研究室接收工業零件，選組裝機、按「連線」、再點研究室即可自動鋪線。</p><div class="thermal-diagram"><div>冷卻塔</div><div>換熱機</div><div>換熱機</div><div>熱源機組</div></div><p>燃料礦點位於平台左下方。熱源與換熱機、換熱機與冷卻塔都需要正交相鄰；過熱會自動降載。</p><h3>手勢與備份</h3><p>瀏覽時單指拖設備本體搬移；連線需先選設備並按「連線」，再點目的地，也可在連線模式拖曳到終點。只有連線模式顯示放大的金色出料口與藍色進料口。雙指拖曳平移畫面，捏合縮放。單指拖空白處不移動畫面。第二根手指加入會取消未完成的搬移或鋪線，所有手指離開後才能重新操作。設定可開啟單手模式。選設備後可切換「單點建造」或「拉線建造」。拉線拖曳先預覽數量與費用，再按「建造 N 個」；輸送帶也會先預覽再確認。底部「拆除」可輕點選一個或拖曳框選多個，確認退款與回收物料後按「拆除 N 個」。紅色選區與虛線建築在確認前都不會改變工廠；「取消選區」可重新選擇，「瀏覽」退出模式。整批操作可一次撤銷。桌面保留滑鼠中鍵或 Alt 加拖曳平移；R 旋轉、Ctrl／⌘ Z 撤銷、Esc 取消、空白鍵暫停。</p><p>本機自動存檔，離線最多 8 小時。撤銷保留已賺取的收益；拆除退款若已花掉，恢復設備時需補足資金。領取回收物料、還原布局、匯入或重開遊戲會開始新的撤銷紀錄。</p><button class="primary-button" id="start-game">回到工廠</button>`,'EXPLICIT CONNECT · VERSION 0.6');
+ openModal('三個操作，開始建造',`<div class="welcome-grid"><div>${svg('build')}<b>選設備，點格子</b><p>立即建造，可連續放置<br>放到輸送帶上會自動替換</p></div><div>${svg('connect')}<b>選設備，按連線</b><p>再點目的地即接通<br>遊戲自動處理轉角與入口</p></div><div>${svg('undo')}<b>做錯，直接撤銷</b><p>底部顯示可撤銷動作<br>整批建造與拆除一次復原</p></div></div><h3>調整設備</h3><p>直接拖設備本體就能搬移，不需要先選取。底部原位切換旋轉、複製與連線；底部可直接按「拆除」；「更多」可展開庫存與產能。連線需先選設備，再按底部「連線」，最後點目的設備或空格；完成後自動回到瀏覽。</p><h3>開始研究與熱能</h3><p>開局產線會自動交付零件，累積 5 件後點地圖左上的訂單標籤領獎，即可研究熱能發電。研究室接收工業零件，選組裝機、按「連線」、再點研究室即可自動鋪線。</p><div class="thermal-diagram"><div>冷卻塔</div><div>換熱機</div><div>換熱機</div><div>熱源機組</div></div><p>燃料礦點位於平台左下方。熱源與換熱機、換熱機與冷卻塔都需要正交相鄰；過熱會自動降載。</p><h3>手勢與備份</h3><p>瀏覽時單指拖設備本體搬移；連線需先選設備並按「連線」，再點目的地，也可在連線模式拖曳到終點。只有連線模式顯示放大的金色出料口與藍色進料口。雙指拖曳平移畫面，捏合縮放。單指拖空白處不移動畫面。第二根手指加入會取消未完成的搬移或鋪線，所有手指離開後才能重新操作。選設備後可切換「單點建造」或「拉線建造」。拉線拖曳先預覽數量與費用，再按「建造 N 個」；輸送帶也會先預覽再確認。底部「拆除」可輕點選一個或拖曳框選多個，確認退款與回收物料後按「拆除 N 個」。紅色選區與虛線建築在確認前都不會改變工廠；「取消選區」可重新選擇，「瀏覽」退出模式。整批操作可一次撤銷。桌面保留滑鼠中鍵或 Alt 加拖曳平移；R 旋轉、Ctrl／⌘ Z 撤銷、Esc 取消、空白鍵暫停。</p><p>本機自動存檔，離線最多 8 小時。撤銷保留已賺取的收益；拆除退款若已花掉，恢復設備時需補足資金。領取回收物料、還原布局、匯入或重開遊戲會開始新的撤銷紀錄。</p><button class="primary-button" id="start-game">回到工廠</button>`,'EXPLICIT CONNECT · VERSION 0.6.1');
  $('modal-content').dataset.kind='help';$('start-game').onclick=()=>{closeModal();try{localStorage.setItem('heatworks-welcomed','1');}catch{}};
 }
 $('help-button').onclick=()=>showHelp();
 function showSettings(){
- openModal('工廠設定與存檔',`<p>進度儲存在這個瀏覽器中。清除網站資料或更換裝置前，請先匯出備份。</p><p class="settings-note ${!storageOK?'storage-warning':''}" id="storage-status">${storageOK?'自動存檔已啟用，每 15 秒及重要操作後儲存。':'目前無法寫入本機儲存，請立即匯出備份。'}</p><div class="settings-actions"><button class="secondary-button" id="export-save">匯出存檔 JSON</button><button class="secondary-button" id="import-save">匯入存檔</button><button class="secondary-button" id="save-blueprint">儲存目前布局</button><button class="secondary-button" id="restore-blueprint" ${!state.blueprint?'disabled':''}>還原已儲存布局</button></div><p class="settings-note">布局僅保存設備與方向，還原會按建築差額結算資金，設備中的物料進入回收庫，可在倉庫領回。資金、科技、訂單與已賺取收益不會回溯。</p><label class="modal-controls"><input type="checkbox" id="motion-toggle" ${motion?'checked':''}>降低動畫效果</label><div class="settings-actions"><button class="secondary-button danger" id="reset-game">重新開始 Demo</button></div><p class="settings-note">目前版本：0.6.0 · 十種設備、五項研究、十筆訂單。MVP 使用本機存檔，尚未加入雲端同步與音效。</p>`,'SETTINGS & BACKUP');
- $('modal-content').dataset.kind='settings';$('motion-toggle').checked=!motion;$('motion-toggle').onchange=e=>{motion=!e.target.checked;};const controls=document.createElement('section');controls.className='gesture-settings';controls.innerHTML='<h3>觸控操作</h3><label class="modal-controls"><input type="checkbox" id="one-hand-pan">啟用單手操作（拖空白處移動畫面）</label><p id="gesture-description"></p>';$('modal-content').insertBefore(controls,$('motion-toggle').parentElement);const describe=()=>$('gesture-description').textContent=inputSettings.oneHandPan?'單指拖空白處移動畫面；拖設備直接搬移，不必先選取。雙指仍可平移與縮放。':'直接拖設備本體即可搬移；空白處單指拖曳不動，雙指拖曳平移、捏合縮放。連線請先選設備，再按「連線」。';$('one-hand-pan').checked=inputSettings.oneHandPan;describe();$('one-hand-pan').onchange=e=>{inputSettings={oneHandPan:e.target.checked};const saved=saveInputSettings(null,inputSettings);describe();renderInspector();notify(saved?'操作偏好已儲存於此瀏覽器':'操作已切換，本次有效；瀏覽器無法儲存偏好');};const help=document.createElement('button');help.className='secondary-button';help.textContent='查看操作說明';help.onclick=()=>showHelp();$('modal-content').append(help);
+ openModal('工廠設定與存檔',`<p>進度儲存在這個瀏覽器中。清除網站資料或更換裝置前，請先匯出備份。</p><p class="settings-note ${!storageOK?'storage-warning':''}" id="storage-status">${storageOK?'自動存檔已啟用，每 15 秒及重要操作後儲存。':'目前無法寫入本機儲存，請立即匯出備份。'}</p><div class="settings-actions"><button class="secondary-button" id="export-save">匯出存檔 JSON</button><button class="secondary-button" id="import-save">匯入存檔</button><button class="secondary-button" id="save-blueprint">儲存目前布局</button><button class="secondary-button" id="restore-blueprint" ${!state.blueprint?'disabled':''}>還原已儲存布局</button></div><p class="settings-note">布局僅保存設備與方向，還原會按建築差額結算資金，設備中的物料進入回收庫，可在倉庫領回。資金、科技、訂單與已賺取收益不會回溯。</p><label class="modal-controls"><input type="checkbox" id="motion-toggle" ${motion?'checked':''}>降低動畫效果</label><div class="settings-actions"><button class="secondary-button danger" id="reset-game">重新開始 Demo</button></div><p class="settings-note">目前版本：0.6.1 · 十種設備、五項研究、十筆訂單。MVP 使用本機存檔，尚未加入雲端同步與音效。</p>`,'SETTINGS & BACKUP');
+ $('modal-content').dataset.kind='settings';$('motion-toggle').checked=!motion;$('motion-toggle').onchange=e=>{motion=!e.target.checked;};const help=document.createElement('button');help.className='secondary-button';help.textContent='查看操作說明';help.onclick=()=>showHelp();$('modal-content').append(help);
  $('export-save').onclick=exportSave;$('import-save').onclick=()=>$('import-file').click();
  $('save-blueprint').onclick=()=>{state.blueprint=state.buildings.map(({type,x,y,dir})=>({type,x,y,dir}));persist();notify('目前布局已儲存');showSettings();};
  $('restore-blueprint').onclick=()=>{const r=restoreBlueprint(state,state.blueprint);if(r.error){notify(r.error);return;}undo=[];selected=null;cancelTool();renderUI();persist();closeModal();notify('布局已還原，庫存物料已送往回收庫');};
@@ -194,7 +193,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(pointers.size>=2){if(!navigating)abortPointerGesture();navigating=true;pinch=navigationSnapshot(pointers);return;}
  if(navigating)return;
  const tile=tileFromPoint(p.x,p.y),b=at(state,tile.x,tile.y);
- const before={selected,tool},kind=dragIntent({panShortcut:e.button===1||e.altKey,tool,buildingId:b?.id??null,connecting:!!connection,oneHandPan:inputSettings.oneHandPan,removing,lineBuild:buildStyle==='line'});
+ const before={selected,tool},kind=dragIntent({panShortcut:e.button===1||e.altKey,tool,buildingId:b?.id??null,connecting:!!connection,removing,lineBuild:buildStyle==='line'});
  if(kind==='move'){selected=b.id;renderInspector();}
  drag={start:p,last:p,tile,moved:false,kind,id:e.pointerId,buildingId:b?.id,before,panShortcut:e.button===1||e.altKey};
 });
@@ -208,7 +207,7 @@ canvas.addEventListener('pointermove',e=>{
  const wasMoved=drag.moved;if(movedEnough(drag.start,p))drag.moved=true;
  if(drag.moved){
   if(drag.kind==='pan'){const previous=wasMoved?drag.last:drag.start;camera.x+=p.x-previous.x;camera.y+=p.y-previous.y;}
-  if(drag.kind==='idle'&&!panHintShown&&!tool){panHintShown=true;notify('雙指拖曳可移動畫面；設定中可開啟單手模式');}
+  if(drag.kind==='idle'&&!panHintShown&&!tool){panHintShown=true;notify('雙指拖曳可移動畫面，捏合可縮放');}
   if(drag.kind==='belt'||drag.kind==='build')stageBatch('build',drag.tile,hover);
   if(drag.kind==='remove')stageBatch('remove',drag.tile,hover);
   if(drag.kind==='connect'){connectionPreview=planConnection(state,connection.sourceId,hover);pathPreview=connectionPreview.path||[];updateHint();}

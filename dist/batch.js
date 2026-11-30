@@ -1,5 +1,5 @@
 import {DEFS,at,place,remove,canPlace} from './engine.js';
-import {edit,previewPlace,layPath} from './editor.js?v=0.6.0';
+import {edit,previewPlace,layPath} from './editor.js?v=0.6.1';
 
 const validCell=p=>p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<12&&p.y<12;
 const validCells=cells=>Array.isArray(cells)&&cells.length>0&&cells.length<=144&&cells.every(validCell)&&new Set(cells.map(p=>`${p.x},${p.y}`)).size===cells.length;

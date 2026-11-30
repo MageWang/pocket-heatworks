@@ -1,14 +1,11 @@
 export const DRAG_THRESHOLD = 8;
-export const INPUT_SETTINGS_KEY = 'pocket-heatworks-input-v1';
-
-export function dragIntent({panShortcut=false,tool=null,buildingId=null,connecting=false,oneHandPan=false,removing=false,lineBuild=false}={}){
+export function dragIntent({panShortcut=false,tool=null,buildingId=null,connecting=false,removing=false,lineBuild=false}={}){
   if(panShortcut)return 'pan';
   if(removing)return 'remove';
   if(connecting)return 'connect';
   if(lineBuild&&tool)return tool==='belt'?'belt':'build';
   if(tool==='belt')return 'belt';
   if(!tool&&buildingId!==null)return 'move';
-  if(oneHandPan&&!tool&&!connecting)return 'pan';
   return 'idle';
 }
 export function movedEnough(start,current){return Math.hypot(current.x-start.x,current.y-start.y)>DRAG_THRESHOLD;}
@@ -21,9 +18,3 @@ export function navigationSnapshot(pointers){
   return {ids:[a,b],distance:Math.hypot(p.x-q.x,p.y-q.y),mid:{x:(p.x+q.x)/2,y:(p.y+q.y)/2}};
 }
 export function samePair(a,b){return a&&b&&a.ids[0]===b.ids[0]&&a.ids[1]===b.ids[1];}
-export function loadInputSettings(storage){
-  try{storage=storage||globalThis.localStorage;const data=JSON.parse(storage.getItem(INPUT_SETTINGS_KEY)||'null');return {oneHandPan:data?.oneHandPan===true};}catch{return {oneHandPan:false};}
-}
-export function saveInputSettings(storage,settings){
-  try{storage=storage||globalThis.localStorage;storage.setItem(INPUT_SETTINGS_KEY,JSON.stringify({oneHandPan:settings.oneHandPan===true}));return true;}catch{return false;}
-}

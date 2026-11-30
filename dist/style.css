@@ -19,7 +19,7 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* Direct object dragging; camera movement is a separate gesture. */
-#factory-canvas{cursor:default}#factory-canvas:active{cursor:default}#factory-canvas.one-hand-pan,#factory-canvas.hover-device{cursor:grab}#factory-canvas.one-hand-pan:active,#factory-canvas.hover-device:active,#factory-canvas.dragging-device{cursor:grabbing}#factory-canvas.building-mode{cursor:crosshair}.gesture-settings{border-top:1px solid var(--border);margin-top:22px;padding-top:2px}.gesture-settings .modal-controls{margin:12px 0}.gesture-settings p{font-size:14px!important;line-height:1.8!important}
+#factory-canvas{cursor:default}#factory-canvas:active{cursor:default}#factory-canvas.hover-device{cursor:grab}#factory-canvas.hover-device:active,#factory-canvas.dragging-device{cursor:grabbing}#factory-canvas.building-mode{cursor:crosshair}
 
 /* Visible editing modes and a review step for batch operations. */
 .context-actions{grid-template-columns:repeat(5,minmax(0,1fr))}.context-actions .danger,.context-actions .danger svg,#remove-tool.selected{color:#ffc0b7;border-color:#b86f64;background:#613d35}
