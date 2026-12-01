@@ -1,5 +1,5 @@
-import {ITEMS,RECIPES,recipeById,DEFS,machineRecipe,total} from './engine.js?v=0.9.0';
-import {STARTER_INVENTORY} from './catalog.js?v=0.9.0';
+import {ITEMS,RECIPES,recipeById,DEFS,machineRecipe,total} from './engine.js?v=0.9.1';
+import {STARTER_INVENTORY} from './catalog.js?v=0.9.1';
 export function ensureCrafting(s){s.crafting??={inventory:{},starterGranted:false};return s.crafting.inventory;}
 export function enableMaterials(s){const bag=ensureCrafting(s);if(!s.crafting.starterGranted){for(const[k,n]of Object.entries(STARTER_INVENTORY))bag[k]=(bag[k]||0)+n;s.crafting.starterGranted=true;}s.economy='materials';}
 export function craftPreview(s,id,count=1){const r=recipeById(id);if(!r||!Number.isInteger(count)||count<1||count>100)return {error:'製造數量或配方無效'};if(r.tech&&!s.tech.includes(r.tech))return {error:'請先研究熱能發電'};const bag=s.crafting?.inventory||{};if((bag[r.output]||0)+r.count*count>1e9)return {error:'成品庫存已達上限'};const missing=Object.entries(r.inputs).filter(([item,n])=>(bag[item]||0)<n*count).map(([item,n])=>`${ITEMS[item]} ${n*count-(bag[item]||0)}`);return {recipe:r,error:missing.length?'缺少 '+missing.join('、'):null};}

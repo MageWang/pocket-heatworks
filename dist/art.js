@@ -33,9 +33,16 @@ const rect=(c,x,y,w,h,fill,r=2)=>{c.fillStyle=fill;c.beginPath();c.roundRect(x,y
 const line=(c,points,color,width=1)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();points.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke();};
 const circle=(c,x,y,r,fill)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill();};
 function base(c,color='#667461'){rect(c,5,9,38,33,'#0b1715',4);rect(c,4,5,38,33,color,3);rect(c,5,34,36,4,'#354437',1);for(const x of[8,37])for(const y of[9,31])circle(c,x,y,1,'#b4baa0');}
-export function drawMachine(c,type,x,y,size,dir=0,active=true,time=0,heat=0){
+export function drawMachine(c,type,x,y,size,dir=0,active=true,time=0,heat=0,inputs=null){
  c.save();c.translate(x,y);c.scale(size/48,size/48);if(!active)c.globalAlpha=.63;
- if(type==='belt'){
+ if(type==='belt'&&inputs){
+  const dirs=[...new Set([dir,...(inputs.length?inputs:[(dir+2)%4])])],vectors=[[1,0],[0,1],[-1,0],[0,-1]];
+  c.lineCap='butt';c.lineJoin='round';
+  for(const[width,color]of[[34,'#151d17'],[28,'#a29561'],[22,'#363e2b']]){c.beginPath();for(const d of dirs){const[dx,dy]=vectors[d];c.moveTo(24,24);c.lineTo(24+dx*24,24+dy*24);}c.strokeStyle=color;c.lineWidth=width;c.stroke();}
+  c.save();c.beginPath();c.rect(13,13,22,22);for(const d of dirs){const[dx,dy]=vectors[d];c.rect(dx<0?0:13,dy<0?0:13,dx?35:22,dy?35:22);}c.clip();
+  c.translate(24,24);c.rotate(dir*Math.PI/2);c.translate(-24,-24);
+  for(let p=-8;p<58;p+=10){const a=p+(active?(time*12)%10:0);line(c,[[a,16],[a+6,24],[a,32]],'#8b8758',2);}c.restore();
+ }else if(type==='belt'){
   c.translate(24,24);c.rotate(dir*Math.PI/2);c.translate(-24,-24);
   rect(c,0,9,48,32,'#151d17',2);rect(c,0,10,48,26,'#66634b',1);rect(c,0,12,48,21,'#363e2b',1);
   for(let p=-8;p<58;p+=10){let a=p+(active?(time*12)%10:0);line(c,[[a,13],[a+6,22],[a,31]],'#8b8758',2);}
@@ -76,4 +83,6 @@ export function drawMachine(c,type,x,y,size,dir=0,active=true,time=0,heat=0){
  c.restore();
 }
 export function drawOre(c,x,y,size,coal=false,copper=false){c.save();c.translate(x,y);c.scale(size/48,size/48);const rocks=[[12,26,7],[22,19,8],[32,26,7],[20,31,7]];for(const [rx,ry,r]of rocks){c.fillStyle=coal?'#515d50':copper?'#ad795b':'#889685';c.beginPath();c.moveTo(rx-r,ry);c.lineTo(rx-r*.4,ry-r);c.lineTo(rx+r*.6,ry-r*.8);c.lineTo(rx+r,ry+r*.3);c.lineTo(rx,ry+r*.7);c.closePath();c.fill();line(c,[[rx-r*.3,ry-r*.5],[rx+r*.3,ry-r*.4]],coal?'#73816a':copper?'#e2ac7d':'#a7b69b',1);}c.restore();}
+const ITEM_COLORS={ore:'#c2c2aa',coal:'#323c32',plate:'#a3bac2',part:'#cfbf8e',copperOre:'#c48961',copperPlate:'#d9956d',gear:'#abc1ce',wire:'#dca677',circuit:'#94ca98',motor:'#a8d6d2',frame:'#c6c9ac'};
+export function drawCargo(c,packet,tile){const x=packet.x*tile,y=packet.y*tile;c.fillStyle=ITEM_COLORS[packet.item]||'#a8d5be';c.strokeStyle='#253223';c.lineWidth=1;c.fillRect(x-4,y-4,8,8);c.strokeRect(x-4,y-4,8,8);if(packet.count>1){c.fillRect(x-1,y-1,8,8);c.strokeRect(x-1,y-1,8,8);}}
 export function iconCanvas(type,size=48){const canvas=document.createElement('canvas');canvas.width=size*2;canvas.height=size*2;const c=canvas.getContext('2d');c.scale(2,2);drawMachine(c,type,0,0,size,0,true,0);return canvas;}

@@ -1,4 +1,4 @@
-import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.9.0';
+import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.9.1';
 export {ITEMS,RECIPES,kitItem,recipeById};
 export const VERSION = 1;
 export const MAX_SIZE=32,MAX_DEVICES=1024;
@@ -116,7 +116,7 @@ function accepts(b,item,sx,sy) {
   const [dx,dy]=DIRECTIONS[b.dir];return b.x-dx===sx&&b.y-dy===sy;
 }
 function storage(b) { return ['belt','warehouse'].includes(b.type)?b.inv:b.out; }
-export function tick(s) {
+export function tick(s,transfers=null) {
   const bs=[...s.buildings].sort((a,b)=>a.id-b.id), map=new Map(bs.map(b=>[key(b.x,b.y),b]));
   const before=new Map(bs.map(b=>[b.id,{...storage(b)}]));
   const coolers=bs.filter(b=>b.type==='cooler'), exchangers=bs.filter(b=>b.type==='exchanger'), reactors=bs.filter(b=>b.type==='reactor');
@@ -199,13 +199,15 @@ export function tick(s) {
       const count=Math.min(snapshot[item],source[item]||0,budget);if(count<=0)continue;
       if(x===8&&y===2){
         if(!['part','plate'].includes(item))continue;
-        source[item]-=count;budget-=count;if(item==='part')soldParts+=count;else soldPlates+=count;continue;
+        source[item]-=count;budget-=count;if(item==='part')soldParts+=count;else soldPlates+=count;
+        transfers?.push({fromId:b.id,toId:null,fromX:b.x,fromY:b.y,toX:x,toY:y,item,count});continue;
       }
       const dest=map.get(key(x,y));if(!dest||!accepts(dest,item,b.x,b.y))continue;
       if(dest.type!=='warehouse'&&received.has(dest.id)&&received.get(dest.id)!==b.id)continue;
       const cap=dest.type==='warehouse'?200:dest.type==='belt'?2:10;
       const moved=Math.min(count,cap-total(dest.inv));if(moved<=0)continue;
       dest.inv[item]=(dest.inv[item]||0)+moved;source[item]-=moved;budget-=moved;received.set(dest.id,b.id);
+      transfers?.push({fromId:b.id,toId:dest.id,fromX:b.x,fromY:b.y,toX:x,toY:y,item,count:moved});
     }
     if(total(snapshot)>0&&total(source)>0&&budget===2&&!['reactor','solar','exchanger','cooler','lab'].includes(b.type)&&!(gross===0&&DEFS[b.type].power>0))b.status='出口堵塞';
   }
