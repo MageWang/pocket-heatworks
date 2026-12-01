@@ -1,12 +1,14 @@
+import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.9.0';
+export {ITEMS,RECIPES,kitItem,recipeById};
 export const VERSION = 1;
+export const MAX_SIZE=32,MAX_DEVICES=1024;
 export const DIRECTIONS = [[1,0],[0,1],[-1,0],[0,-1]];
-export const ITEMS = { ore:'礦石', coal:'燃料', plate:'金屬板', part:'工業零件' };
 export const DEFS = {
-  miner: {name:'採掘機',en:'EXTRACTOR',cost:40,power:2,group:'production',color:'#8bd4ca',desc:'放在礦點上，每秒採集 2 礦石或 1 燃料。出口沿箭頭方向。'},
+  miner: {name:'採掘機',en:'EXTRACTOR',cost:40,power:2,group:'production',color:'#8bd4ca',desc:'放在鐵礦、銅礦或燃料礦點採集物料。出口沿箭頭方向。'},
   belt: {name:'輸送帶',en:'CONVEYOR',cost:5,power:0,group:'logistics',color:'#d3b36e',desc:'沿箭頭方向每秒運送 2 件物料。拖曳可連續鋪設，R 旋轉。'},
-  furnace: {name:'電熔爐',en:'SMELTER',cost:80,power:4,group:'production',color:'#e9a26d',desc:'每秒消耗 2 礦石，製作 1 金屬板。由箭頭反方向進料。'},
-  assembler: {name:'組裝機',en:'ASSEMBLER',cost:120,power:4,group:'production',color:'#94b4da',desc:'每 2 秒消耗 2 金屬板，製作 1 工業零件。由箭頭反方向進料。'},
-  warehouse: {name:'倉庫',en:'STORAGE',cost:30,power:0,group:'logistics',color:'#c9c5a8',desc:'存放 200 件物料，各方向可進料，沿箭頭方向出貨。'},
+  furnace: {name:'電熔爐',en:'SMELTER',cost:80,power:4,group:'production',color:'#e9a26d',desc:'選擇鐵板或銅板配方，每秒冶煉 2 礦石。由箭頭反方向進料。'},
+  assembler: {name:'組裝機',en:'ASSEMBLER',cost:120,power:4,group:'production',color:'#94b4da',desc:'可選擇工業零件、齒輪、電路、馬達與設備成品等配方。由箭頭反方向進料。'},
+  warehouse: {name:'倉庫',en:'STORAGE',cost:30,power:0,group:'logistics',color:'#c9c5a8',desc:'存放 200 件材料或設備成品，各方向可進料，沿箭頭方向出貨。'},
   lab: {name:'研究室',en:'LABORATORY',cost:150,power:2,group:'production',color:'#bba2e0',desc:'每 4 秒消耗 1 工業零件，產生 1 研究點。由箭頭反方向進料。'},
   solar: {name:'太陽能板',en:'SOLAR ARRAY',cost:60,power:0,group:'energy',color:'#74b6ea',desc:'持續供應 8 電力／秒。不需要燃料，不受日夜影響。'},
   reactor: {name:'熱源機組',en:'HEAT CORE',cost:300,power:0,group:'energy',color:'#f2a876',tech:'thermal',desc:'每秒消耗 1 燃料，產生 40 熱量。需要相鄰換熱機，過熱自動降載。'},
@@ -18,7 +20,8 @@ export const TECHS = [
   {id:'land10',name:'平台擴建 I',en:'MORE ROOM TO GROW',cost:15,cash:350,requires:'thermal',desc:'工業平台擴展為 10 × 10 格。'},
   {id:'hotcore',name:'高效熱源',en:'ADVANCED HEAT CORE',cost:25,cash:400,requires:'thermal',desc:'熱源每秒產熱由 40 提升至 64，請先準備足夠換熱與冷卻。'},
   {id:'land12',name:'平台擴建 II',en:'THE BIGGER PICTURE',cost:30,cash:600,requires:'land10',desc:'工業平台擴展為 12 × 12 格。'},
-  {id:'final',name:'區域供電站',en:'LIGHT UP THE ISLAND',cost:40,cash:1000,requires:'land12',desc:'需要高效熱源科技與累積出貨 100 零件，完成島嶼供電工程。'}
+  {id:'final',name:'區域供電站',en:'LIGHT UP THE ISLAND',cost:40,cash:1000,requires:'land12',desc:'需要高效熱源科技與累積出貨 100 零件，完成島嶼供電工程。'},
+  {id:'land32',name:'大型工業平台',en:'INDUSTRIAL DISTRICT',cost:50,cash:2000,requires:'land12',desc:'擴展為 32 × 32 格，可容納最多 1,023 個設備與輸送帶。'}
 ];
 export const LEGACY_TUTORIAL_STEPS = [
   {action:'build',title:'建造練習倉庫',hint:'選倉庫，在標示的空白格點一下建造。',button:'選倉庫'},
@@ -37,7 +40,7 @@ export const TUTORIAL_STEPS = [
   {action:'ship',title:'驗收三件工業零件',hint:'讓產線實際交付 3 件零件。若暫停中請先繼續；可增加太陽能板改善供電。',button:'查看產線'}
 ];
 export const tutorialSteps = s => s.tutorial?.mode==='repair'?TUTORIAL_STEPS:LEGACY_TUTORIAL_STEPS;
-export function activeOrder(s){const order=ORDERS[s.order];return s.order===0&&s.tutorial?.mode!=='repair'?{...order,name:'工廠基本操作',desc:'完成原有練習倉庫的六種基本操作，領取研究獎勵。'}:order;}
+export function activeOrder(s){const order=ORDERS[s.order];if(s.order===1&&s.economy==='materials')return {...order,name:'製造第一台採掘機',desc:'收集原料，製作齒輪、銅線、電路、馬達與機架，再製作一台採掘機成品。',kind:'minerCrafted',goal:1};return s.order===0&&s.tutorial?.mode!=='repair'?{...order,name:'工廠基本操作',desc:'完成原有練習倉庫的六種基本操作，領取研究獎勵。'}:order;}
 export const ORDERS = [
   {name:'修復第一條產線',desc:'恢復供電、清除阻擋、搬回設備、修正朝向並接通出貨，實際交付 3 件零件。',goal:TUTORIAL_STEPS.length,kind:'tutorial',cash:250,research:10},
   {name:'工業區開始運轉',desc:'擴大生產，累積交付 15 件零件。',goal:15,kind:'shipped',cash:300,research:10},
@@ -52,56 +55,60 @@ export const ORDERS = [
 ];
 export const oreAt = (x,y) => (y===2 && [1,9].includes(x)) || (y===8 && [2,5].includes(x));
 export const coalAt = (x,y) => (x===1 && y===6) || (x===9 && y===9);
+export const copperAt=(x,y)=>(x===6&&y===5)||(x===10&&y===5)||(x===22&&y===18);
 export const key = (x,y) => `${x},${y}`;
 export const total = inv => Object.values(inv || {}).reduce((a,b)=>a+b,0);
 const sum = (arr,fn) => arr.reduce((a,b)=>a+fn(b),0);
 const adjacent = (a,b) => Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
 const topologyCache = new WeakMap();
+const positionCache=new WeakMap();
 export function makeBuilding(type,x,y,dir=0,id=1) {
   return {id,type,x,y,dir,inv:{},out:{},progress:0,heat:0,spent:DEFS[type].cost,status:'等待運轉',rate:0,stopped:false};
 }
-export function freshState({scenario='repair'}={}) {
+export function freshState({scenario='repair',economy=scenario==='legacy'?'cash':'materials'}={}) {
   const legacy=scenario==='legacy';
   const s={version:VERSION,cash:900,research:0,size:8,tech:[],order:0,tutorial:legacy?{mode:'legacy',step:0,practiceId:null}:{mode:'repair',step:0,practiceId:null,done:{power:false,clear:false,move:false,rotate:false,connect:false},blockerId:3,shippingBaseline:0},nextId:1,buildings:[],stats:{shipped:0,plates:0,thermalPower:0,labResearch:0,soldPower:0,earned:0},seconds:0,paused:false,speed:1,savedAt:Date.now(),recovery:{},blueprint:null};
+  s.economy=economy;s.crafting={inventory:economy==='materials'?{...STARTER_INVENTORY}:{},starterGranted:economy==='materials'};s.stats.minerCrafted=0;
   const layout=legacy?[['solar',0,0],['solar',1,0],['miner',1,2],['belt',2,2],['furnace',3,2],['belt',4,2],['assembler',5,2],['belt',6,2],['belt',7,2]]:[['miner',1,2],['belt',2,2],['warehouse',3,2,3],['furnace',3,3],['belt',4,2,3],['assembler',5,2]];
   for(const [t,x,y,dir=0] of layout)s.buildings.push(makeBuilding(t,x,y,dir,s.nextId++));
+  if(economy==='materials')for(const b of s.buildings){b.buildSource='kit';b.spent=0;}
   s.metrics=legacy?{power:16,demand:10,used:10,surplus:6,supply:1,thermal:0,cooling:0,income:0}:{power:0,demand:2,used:0,surplus:0,supply:0,thermal:0,cooling:0,income:0};
   if(!legacy)tickInitialStatus(s);
   return s;
 }
 function tickInitialStatus(s){for(const b of s.buildings)b.status=DEFS[b.type].power>0?'缺少電力':'等待物料';}
-export function at(s,x,y) { return s.buildings.find(b=>b.x===x&&b.y===y); }
+export function at(s,x,y) {let cache=positionCache.get(s);if(!cache||cache.array!==s.buildings||cache.length!==s.buildings.length){cache={array:s.buildings,length:s.buildings.length,map:new Map(s.buildings.map(b=>[key(b.x,b.y),b]))};positionCache.set(s,cache);}return cache.map.get(key(x,y));}
 export function canPlace(s,type,x,y) {
   if(!DEFS[type])return '未知設備';
   if(x<0||y<0||x>=s.size||y>=s.size)return '這塊平台尚未解鎖';
   if(x===8&&y===2)return '這裡是固定出貨站';
   if(at(s,x,y))return '這格已經有設備';
   if(DEFS[type].tech&&!s.tech.includes(DEFS[type].tech))return '請先研究熱能發電';
-  if(type==='miner'&&!oreAt(x,y)&&!coalAt(x,y))return '採掘機需要放在礦石或燃料礦點上';
-  if(s.cash<DEFS[type].cost)return '資金不足';
+  if(type==='miner'&&!oreAt(x,y)&&!coalAt(x,y)&&!copperAt(x,y))return '採掘機需要放在鐵礦、銅礦或燃料礦點上';
+  if(s.economy==='materials'){if((s.crafting?.inventory[kitItem(type)]||0)<1)return `缺少${DEFS[type].name}成品，請先到製造工作台製作`;}else if(s.cash<DEFS[type].cost)return '資金不足';
   return null;
 }
 export function place(s,type,x,y,dir=0) {
   const error=canPlace(s,type,x,y);if(error)return {error};
-  const b=makeBuilding(type,x,y,dir,s.nextId++);if(DEFS[type].power>0&&!s.buildings.some(v=>v.type==='solar')&&!(s.metrics?.thermal>0))b.status='缺少電力';s.cash-=b.spent;s.buildings.push(b);return {building:b};
+  const b=makeBuilding(type,x,y,dir,s.nextId++);if(DEFS[type].power>0&&!s.buildings.some(v=>v.type==='solar')&&!(s.metrics?.thermal>0))b.status='缺少電力';if(s.economy==='materials'){s.crafting.inventory[kitItem(type)]--;b.buildSource='kit';b.spent=0;}else s.cash-=b.spent;s.buildings.push(b);return {building:b};
 }
 export function remove(s,id) {
   const b=s.buildings.find(b=>b.id===id);if(!b)return {error:'找不到設備'};
-  s.cash+=b.spent;
+  if(b.buildSource==='kit')s.crafting.inventory[kitItem(b.type)]=(s.crafting.inventory[kitItem(b.type)]||0)+1;else s.cash+=b.spent;
   for(const [item,n] of Object.entries(b.inv))s.recovery[item]=(s.recovery[item]||0)+n;
   for(const [item,n] of Object.entries(b.out))s.recovery[item]=(s.recovery[item]||0)+n;
   s.buildings=s.buildings.filter(v=>v.id!==id);return {cash:b.spent};
 }
-function recipe(b) {
-  if(b.type==='miner')return {input:null,amount:0,output:coalAt(b.x,b.y)?'coal':'ore',count:coalAt(b.x,b.y)?1:2,time:1000};
-  if(b.type==='furnace')return {input:'ore',amount:2,output:'plate',count:1,time:1000};
-  if(b.type==='assembler')return {input:'plate',amount:2,output:'part',count:1,time:2000};
-  if(b.type==='lab')return {input:'part',amount:1,output:null,count:1,time:4000};
+export function machineRecipe(b) {
+  if(b.type==='miner')return {inputs:{},output:coalAt(b.x,b.y)?'coal':copperAt(b.x,b.y)?'copperOre':'ore',count:coalAt(b.x,b.y)?1:2,time:1000};
+  if(['furnace','assembler'].includes(b.type))return recipeById(b.recipe||(b.type==='furnace'?'iron-plate':'industrial-part'));
+  if(b.type==='lab')return {inputs:{part:1},output:null,count:1,time:4000};
   return null;
 }
+const recipe=machineRecipe;
 function receiveType(b,item) {
   if(b.type==='belt'||b.type==='warehouse')return true;
-  return ({furnace:'ore',assembler:'plate',lab:'part',reactor:'coal'})[b.type]===item;
+  return b.type==='reactor'?item==='coal':!!machineRecipe(b)?.inputs[item];
 }
 function accepts(b,item,sx,sy) {
   if(!receiveType(b,item))return false;
@@ -150,7 +157,7 @@ export function tick(s) {
   for(const c of coolers)c.status=solar===0?'缺少電力':coolingSupply<1?'供電不足':c.rate?'排熱運轉':'待機冷卻';
   for(const e of exchangers)e.status=e.rate?'熱能發電':'需要相鄰熱源與冷卻塔';
   const consumers=bs.filter(b=>recipe(b));
-  function isReady(b){const r=recipe(b);return (!r.input||(b.inv[r.input]||0)>=r.amount)&&(!r.output||total(b.out)+r.count<=10);}
+  function isReady(b){const r=recipe(b);return Object.entries(r.inputs).every(([item,amount])=>(b.inv[item]||0)>=amount)&&(!r.output||total(b.out)+r.count<=10);}
   const ready=consumers.filter(isReady);
   demand+=sum(ready,b=>DEFS[b.type].power);
   const fuelMiners=ready.filter(b=>b.type==='miner'&&coalAt(b.x,b.y)), regular=ready.filter(b=>!fuelMiners.includes(b));
@@ -160,13 +167,13 @@ export function tick(s) {
     for(const b of group){
       const r=recipe(b);b.rate=factor;b.status=factor===1?'運轉中':factor>0?'供電不足':'缺少電力';b.progress+=Math.round(1000*factor);
       while(b.progress>=r.time&&isReady(b)){
-        b.progress-=r.time;if(r.input)b.inv[r.input]-=r.amount;
-        if(r.output)b.out[r.output]=(b.out[r.output]||0)+r.count;
+        b.progress-=r.time;for(const [item,amount]of Object.entries(r.inputs))b.inv[item]-=amount;
+        if(r.output){b.out[r.output]=(b.out[r.output]||0)+r.count;if(r.output==='kit_miner')s.stats.minerCrafted=(s.stats.minerCrafted||0)+r.count;}
         else{s.research++;s.stats.labResearch++;}
       }
     }
   }
-  for(const b of consumers.filter(b=>!ready.includes(b))){const r=recipe(b);b.status=gross===0?'缺少電力':r.output&&total(b.out)+r.count>10?'出口堵塞':'缺少'+(ITEMS[r.input]||'物料');}
+  for(const b of consumers.filter(b=>!ready.includes(b))){const r=recipe(b),missing=Object.entries(r.inputs).find(([item,amount])=>(b.inv[item]||0)<amount);b.status=gross===0?'缺少電力':r.output&&total(b.out)+r.count>10?'出口堵塞':'缺少'+(ITEMS[missing?.[0]]||'物料');}
   let soldParts=0,soldPlates=0;const received=new Map();
   // Free downstream buffers before accepting upstream items. Only the pre-step
   // source snapshot may leave, so this maintains one-cell travel and full belt throughput.
@@ -262,14 +269,17 @@ export function unlock(s,id) {
   if(t.requires&&!s.tech.includes(t.requires))return {error:'需要先完成前置科技'};
   if(id==='final'&&(!s.tech.includes('hotcore')||s.stats.shipped<100))return {error:'需要高效熱源科技與累積出貨 100 零件'};
   if(s.research<t.cost||s.cash<(t.cash||0))return {error:'研究點或資金不足'};
-  s.research-=t.cost;s.cash-=t.cash||0;s.tech.push(id);if(id==='land10')s.size=10;if(id==='land12')s.size=12;return {tech:t};
+  s.research-=t.cost;s.cash-=t.cash||0;s.tech.push(id);if(id==='land10')s.size=10;if(id==='land12')s.size=12;if(id==='land32')s.size=32;return {tech:t};
 }
 export function validateState(v) {
-  if(!v||v.version!==VERSION||!Array.isArray(v.buildings)||v.buildings.length>144)throw new Error('存檔版本或設備資料無效');
+  if(!v||v.version!==VERSION||!Array.isArray(v.buildings)||v.buildings.length>MAX_DEVICES)throw new Error('存檔版本或設備資料無效');
+  v.economy??='cash';v.crafting??={inventory:{},starterGranted:false};v.stats??={};v.stats.minerCrafted??=0;
+  if(!['cash','materials'].includes(v.economy)||!v.crafting||typeof v.crafting.starterGranted!=='boolean'||!v.crafting.inventory||Array.isArray(v.crafting.inventory))throw new Error('製造資料無效');
+  for(const [item,n]of Object.entries(v.crafting.inventory))if(!ITEMS[item]||!Number.isInteger(n)||n<0||n>1e9)throw new Error('製造庫存無效');
   for(const field of ['cash','research','seconds','nextId','savedAt','order'])if(!Number.isFinite(v[field])||v[field]<0)throw new Error('存檔數值無效');
   for(const field of ['seconds','nextId'])if(!Number.isInteger(v[field]))throw new Error('存檔數值無效');
   if(!v.metrics||['power','demand','used','surplus','supply','thermal','cooling','income'].some(k=>!Number.isFinite(v.metrics[k])||v.metrics[k]<0)||v.metrics.supply>1)throw new Error('存檔供電資料無效');
-  if(![8,10,12].includes(v.size)||!Array.isArray(v.tech)||v.tech.some(t=>!TECHS.some(n=>n.id===t))||!v.stats||!v.recovery)throw new Error('存檔進度無效');
+  if(![8,10,12,32].includes(v.size)||!Array.isArray(v.tech)||v.tech.some(t=>!TECHS.some(n=>n.id===t))||!v.stats||!v.recovery)throw new Error('存檔進度無效');
   if(![1,3].includes(v.speed)||typeof v.paused!=='boolean'||!Number.isInteger(v.order)||v.order>ORDERS.length||!Number.isInteger(v.research))throw new Error('存檔設定無效');
   if(v.tutorial===undefined)v.tutorial={step:v.order>0?TUTORIAL_STEPS.length:0,practiceId:null};
   if(!v.tutorial||!Number.isInteger(v.tutorial.step)||v.tutorial.step<0||v.tutorial.step>TUTORIAL_STEPS.length||(v.tutorial.practiceId!==null&&(!Number.isInteger(v.tutorial.practiceId)||v.tutorial.practiceId<=0||v.tutorial.practiceId>=v.nextId)))throw new Error('教學進度無效');
@@ -277,30 +287,34 @@ export function validateState(v) {
     if(!v.tutorial.done||['power','clear','move','rotate','connect'].some(k=>typeof v.tutorial.done[k]!=='boolean')||!Number.isInteger(v.tutorial.blockerId)||v.tutorial.blockerId<=0||!Number.isFinite(v.tutorial.shippingBaseline)||v.tutorial.shippingBaseline<0||v.tutorial.shippingBaseline>v.stats.shipped)throw new Error('產線修復進度無效');
   }else if(v.tutorial.mode!==undefined&&v.tutorial.mode!=='legacy')throw new Error('教學模式無效');
   else if(v.tutorial.step>0&&v.tutorial.step<TUTORIAL_STEPS.length&&v.tutorial.practiceId===null)throw new Error('教學練習設備無效');
-  if((v.size>=10&&!v.tech.includes('land10'))||(v.size===12&&!v.tech.includes('land12')))throw new Error('平台解鎖資料無效');
+  if((v.size>=10&&!v.tech.includes('land10'))||(v.size>=12&&!v.tech.includes('land12'))||(v.size===32&&!v.tech.includes('land32')))throw new Error('平台解鎖資料無效');
   const cells=new Set(),ids=new Set();
   for(const b of v.buildings){
     if(!DEFS[b.type]||![b.x,b.y,b.id,b.dir].every(Number.isInteger)||b.x<0||b.y<0||b.x>=v.size||b.y>=v.size||(b.x===8&&b.y===2)||b.id<=0||b.id>=v.nextId||![0,1,2,3].includes(b.dir)||cells.has(key(b.x,b.y))||ids.has(b.id))throw new Error('設備位置無效');
-    if(b.type==='miner'&&!oreAt(b.x,b.y)&&!coalAt(b.x,b.y))throw new Error('採掘機位置無效');
+    if(b.type==='miner'&&!oreAt(b.x,b.y)&&!coalAt(b.x,b.y)&&!copperAt(b.x,b.y))throw new Error('採掘機位置無效');
+    if(b.buildSource!==undefined&&!['kit','cash'].includes(b.buildSource))throw new Error('設備來源無效');
+    if(b.recipe!==undefined){const r=recipeById(b.recipe);if(!r||r.machine!==b.type||r.tech&&!v.tech.includes(r.tech))throw new Error('設備配方無效');}
     if(DEFS[b.type].tech&&!v.tech.includes(DEFS[b.type].tech))throw new Error('設備尚未解鎖');
     for(const field of ['progress','heat','spent'])if(!Number.isFinite(b[field])||b[field]<0)throw new Error('設備狀態無效');
     if(!Number.isFinite(b.rate)||b.rate<0||typeof b.stopped!=='boolean'||typeof b.status!=='string')throw new Error('設備狀態無效');
     if(b.heat>160||b.progress>4000||b.spent>100000)throw new Error('設備狀態超過上限');
+    if(b.buildSource==='kit'&&b.spent!==0)throw new Error('設備成品成本無效');
     for(const inv of [b.inv,b.out]){if(!inv||typeof inv!=='object'||Array.isArray(inv))throw new Error('物料資料無效');for(const [k,n]of Object.entries(inv))if(!ITEMS[k]||!Number.isInteger(n)||n<0||n>200)throw new Error('物料數值無效');}
     if(total(b.inv)>(b.type==='warehouse'?200:b.type==='belt'?2:10)||total(b.out)>10)throw new Error('設備容量無效');
     cells.add(key(b.x,b.y));ids.add(b.id);
   }
-  for(const k of ['shipped','plates','thermalPower','labResearch','soldPower','earned'])if(!Number.isFinite(v.stats[k])||v.stats[k]<0)throw new Error('統計資料無效');
+  for(const k of ['shipped','plates','thermalPower','labResearch','soldPower','earned','minerCrafted'])if(!Number.isFinite(v.stats[k])||v.stats[k]<0)throw new Error('統計資料無效');
   for(const [k,n]of Object.entries(v.recovery))if(!ITEMS[k]||!Number.isInteger(n)||n<0)throw new Error('回收資料無效');
   // Blueprints are layout-only and are validated again before applying.
   return v;
 }
 export function restoreBlueprint(s,layout) {
-  if(!Array.isArray(layout)||layout.length>144)return {error:'布局資料無效'};
+  if(!Array.isArray(layout)||layout.length>MAX_DEVICES)return {error:'布局資料無效'};
   const cost=sum(layout,b=>DEFS[b.type]?.cost||0),refund=sum(s.buildings,b=>b.spent);
-  if(cost>s.cash+refund)return {error:'資金不足，無法還原布局'};
+  if(s.economy!=='materials'&&cost>s.cash+refund)return {error:'資金不足，無法還原布局'};
   const trial=structuredClone(s);trial.cash+=refund;trial.buildings=[];trial.nextId=1;
-  for(const b of layout){if(!Number.isInteger(b.x)||!Number.isInteger(b.y)||![0,1,2,3].includes(b.dir))return {error:'布局資料無效'};const r=place(trial,b.type,b.x,b.y,b.dir);if(r.error)return r;}
+  for(const b of s.buildings)if(b.buildSource==='kit')trial.crafting.inventory[kitItem(b.type)]=(trial.crafting.inventory[kitItem(b.type)]||0)+1;
+  for(const b of layout){if(!Number.isInteger(b.x)||!Number.isInteger(b.y)||![0,1,2,3].includes(b.dir))return {error:'布局資料無效'};const r=place(trial,b.type,b.x,b.y,b.dir);if(r.error)return r;if(b.recipe){const recipe=recipeById(b.recipe);if(!recipe||recipe.machine!==b.type||recipe.tech&&!trial.tech.includes(recipe.tech))return {error:'布局配方無效'};r.building.recipe=b.recipe;}}
   for(const b of s.buildings)for(const inv of [b.inv,b.out])for(const [k,n]of Object.entries(inv))trial.recovery[k]=(trial.recovery[k]||0)+n;
-  s.cash=trial.cash;s.buildings=trial.buildings;s.nextId=trial.nextId;s.recovery=trial.recovery;repairTutorial(s);return {};
+  s.cash=trial.cash;s.buildings=trial.buildings;s.nextId=trial.nextId;s.recovery=trial.recovery;s.crafting=trial.crafting;repairTutorial(s);return {};
 }

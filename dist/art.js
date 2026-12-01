@@ -75,5 +75,5 @@ export function drawMachine(c,type,x,y,size,dir=0,active=true,time=0,heat=0){
  }
  c.restore();
 }
-export function drawOre(c,x,y,size,coal=false){c.save();c.translate(x,y);c.scale(size/48,size/48);const rocks=[[12,26,7],[22,19,8],[32,26,7],[20,31,7]];for(const [rx,ry,r]of rocks){c.fillStyle=coal?'#515d50':'#889685';c.beginPath();c.moveTo(rx-r,ry);c.lineTo(rx-r*.4,ry-r);c.lineTo(rx+r*.6,ry-r*.8);c.lineTo(rx+r,ry+r*.3);c.lineTo(rx,ry+r*.7);c.closePath();c.fill();line(c,[[rx-r*.3,ry-r*.5],[rx+r*.3,ry-r*.4]],coal?'#73816a':'#a7b69b',1);}c.restore();}
+export function drawOre(c,x,y,size,coal=false,copper=false){c.save();c.translate(x,y);c.scale(size/48,size/48);const rocks=[[12,26,7],[22,19,8],[32,26,7],[20,31,7]];for(const [rx,ry,r]of rocks){c.fillStyle=coal?'#515d50':copper?'#ad795b':'#889685';c.beginPath();c.moveTo(rx-r,ry);c.lineTo(rx-r*.4,ry-r);c.lineTo(rx+r*.6,ry-r*.8);c.lineTo(rx+r,ry+r*.3);c.lineTo(rx,ry+r*.7);c.closePath();c.fill();line(c,[[rx-r*.3,ry-r*.5],[rx+r*.3,ry-r*.4]],coal?'#73816a':copper?'#e2ac7d':'#a7b69b',1);}c.restore();}
 export function iconCanvas(type,size=48){const canvas=document.createElement('canvas');canvas.width=size*2;canvas.height=size*2;const c=canvas.getContext('2d');c.scale(2,2);drawMachine(c,type,0,0,size,0,true,0);return canvas;}
