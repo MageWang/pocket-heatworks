@@ -1,5 +1,5 @@
-import {DEFS,at,place,remove,canPlace,kitItem,MAX_SIZE,MAX_DEVICES} from './engine.js?v=0.9.3';
-import {edit,previewPlace,layPath} from './editor.js?v=0.9.3';
+import {DEFS,at,place,remove,canPlace,kitItem,MAX_SIZE,MAX_DEVICES} from './engine.js?v=0.9.4';
+import {edit,previewPlace,layPath} from './editor.js?v=0.9.4';
 
 const validCell=p=>p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<MAX_SIZE&&p.y<MAX_SIZE;
 const validCells=cells=>Array.isArray(cells)&&cells.length>0&&cells.length<=MAX_DEVICES&&cells.every(validCell)&&new Set(cells.map(p=>`${p.x},${p.y}`)).size===cells.length;

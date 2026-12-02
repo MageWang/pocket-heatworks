@@ -1,4 +1,4 @@
-import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.9.3';
+import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.9.4';
 export {ITEMS,RECIPES,kitItem,recipeById};
 export const VERSION = 1;
 export const MAX_SIZE=32,MAX_DEVICES=1024;
