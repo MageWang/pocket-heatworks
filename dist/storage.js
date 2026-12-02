@@ -1,4 +1,4 @@
-import {validateState} from './engine.js?v=0.9.2';
+import {validateState} from './engine.js?v=0.9.3';
 const FALLBACK='pocket-heatworks-save-v1';
 let dbPromise;
 function db(){return dbPromise??=new Promise((resolve,reject)=>{const req=indexedDB.open('pocket-heatworks',1);req.onupgradeneeded=()=>req.result.createObjectStore('saves');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}

@@ -1,9 +1,10 @@
-import {at,DIRECTIONS} from './engine.js?v=0.9.2';
+import {at,DIRECTIONS} from './engine.js?v=0.9.3';
 
 const itemKey=(id,item)=>id+':'+item;
 const centre=b=>({x:b.x+.5,y:b.y+.5});
-// Two visible slots fit within a belt. The front is just before its output edge.
-export function queuePoint(b,slot=0){const[dx,dy]=DIRECTIONS[b.dir],offset=.34-slot*.22;return{x:b.x+.5+dx*offset,y:b.y+.5+dy*offset};}
+// One half-cell between items, including across tile boundaries. At a corner,
+// the rear item follows the incoming arm instead of sitting outside the belt.
+export function queuePoint(b,slot=0,inputDir=(b.dir+2)%4){const distance=slot*.5,[dx,dy]=DIRECTIONS[distance<=.34?b.dir:inputDir],offset=distance<=.34?.34-distance:distance-.34;return{x:b.x+.5+dx*offset,y:b.y+.5+dy*offset};}
 function sample(points,phase){
  const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.y-points[i].y));
  let distance=lengths.reduce((sum,n)=>sum+n,0)*phase;
@@ -11,9 +12,27 @@ function sample(points,phase){
  return points.at(-1);
 }
 function route(unit,dest,target){
- if(!dest||dest.type!=='belt')return[unit.from,target];
+ const points=[unit.from];
+ if(unit.source?.type==='belt'){const c=centre(unit.source),[dx,dy]=DIRECTIONS[unit.dir],x=unit.from.x-c.x,y=unit.from.y-c.y;if(x*dx+y*dy<0||Math.abs(x*dy-y*dx)>1e-9)points.push(c);}
+ if(!dest||dest.type!=='belt')return[...points,target];
  const[dx,dy]=DIRECTIONS[unit.dir];
- return[unit.from,{x:dest.x+.5-dx*.5,y:dest.y+.5-dy*.5},centre(dest),target];
+ const c=centre(dest),x=target.x-c.x,y=target.y-c.y;points.push({x:c.x-dx*.5,y:c.y-dy*.5});
+ if(x*dx+y*dy>0||Math.abs(x*dy-y*dx)>1e-9)points.push(c);
+ return[...points,target];
+}
+function shiftWithinBelt(from,target,b){const c=centre(b),a={x:from.x-c.x,y:from.y-c.y},z={x:target.x-c.x,y:target.y-c.y};return Math.abs(a.x*z.y-a.y*z.x)>1e-9?[from,c,target]:[from,target];}
+
+function beltGeometry(state){
+ const belts=state.buildings.filter(b=>b.type==='belt'),map=new Map(belts.map(b=>[b.x+','+b.y,b])),next=new Map(),ends=new Map(),inputs=new Map();
+ for(const b of belts){const[dx,dy]=DIRECTIONS[b.dir];next.set(b.id,map.get((b.x+dx)+','+(b.y+dy)));inputs.set(b.id,beltInputs(state,b).find(d=>d!==b.dir)??(b.dir+2)%4);}
+ // Each belt has one output. Cache the terminal belt for the entire upstream
+ // line; merged branches share that terminal, while closed loops have no front.
+ for(const start of belts){if(ends.has(start.id))continue;const trail=[],seen=new Set();let b=start,end=null;
+  while(b&&!ends.has(b.id)&&!seen.has(b.id)){trail.push(b);seen.add(b.id);b=next.get(b.id);}
+  if(!b)end=trail.at(-1).id;else if(ends.has(b.id))end=ends.get(b.id);
+  for(const n of trail)ends.set(n.id,end);
+ }
+ return{ends,inputs};
 }
 
 // Presentation only: one visible token per real item. A step returns its state;
@@ -21,7 +40,8 @@ function route(unit,dest,target){
 export class SimulationView {
  constructor(stepSeconds=1){this.stepSeconds=stepSeconds;this.reset();}
  reset(){this.time=0;this.accumulator=0;this.clear();}
- clear(){this.transfers=[];this.queues=new Map();this.paths=[];this.state=null;this.layout=null;this.phase=1;}
+ clear(){this.transfers=[];this.queues=new Map();this.paths=[];this.state=null;this.layout=null;this.geometryLayout=null;this.phase=1;}
+ geometry(state){if(this.geometryLayout!==state.buildings){this.belts=beltGeometry(state);this.geometryLayout=state.buildings;}return this.belts;}
  advance(seconds,{running=true,speed=1}={},step){
   if(!running)return 0;
   const delta=Math.max(0,seconds)*speed/this.stepSeconds;
@@ -36,14 +56,14 @@ export class SimulationView {
  record(state,transfers){
   this.transfers=transfers;this.paths=[];
   if(!state?.buildings){this.state=null;return;}
-  const map=new Map(state.buildings.map(b=>[b.id,b])),incoming=new Map(),outgoing=new Map(),before=new Map(),arrivals=new Map(),nextQueues=new Map();
+  const map=new Map(state.buildings.map(b=>[b.id,b])),incoming=new Map(),outgoing=new Map(),before=new Map(),arrivals=new Map(),nextQueues=new Map(),geometry=this.geometry(state);
   for(const t of transfers){const from=itemKey(t.fromId,t.item),to=itemKey(t.toId,t.item);outgoing.set(from,(outgoing.get(from)||0)+t.count);incoming.set(to,(incoming.get(to)||0)+t.count);}
   for(const b of state.buildings){if(b.type!=='belt')continue;
    const needed=new Map(Object.entries(b.inv).map(([item,n])=>[item,n-(incoming.get(itemKey(b.id,item))||0)+(outgoing.get(itemKey(b.id,item))||0)])),order=[];
    // Keep the previous queue order, including mixed cargo, across step boundaries.
    for(const item of this.queues.get(b.id)||[])if(needed.get(item)>0){order.push(item);needed.set(item,needed.get(item)-1);}
    for(const[item,n]of needed)for(let i=0;i<n;i++)order.push(item);
-   before.set(b.id,order.map((item,slot)=>({item,from:queuePoint(b,slot),dir:b.dir,leaving:false})));
+   before.set(b.id,order.map((item,slot)=>({item,from:queuePoint(b,slot,geometry.inputs.get(b.id)),dir:b.dir,source:b,leaving:false})));
   }
   for(const t of transfers){
    const source=map.get(t.fromId),dest=map.get(t.toId);
@@ -56,17 +76,17 @@ export class SimulationView {
   }
   for(const b of state.buildings){if(b.type!=='belt')continue;
    const held=before.get(b.id).filter(u=>!u.leaving),queue=[...held,...(arrivals.get(b.id)||[])];nextQueues.set(b.id,queue.map(u=>u.item));
-   queue.forEach((unit,slot)=>{const target=queuePoint(b,slot),waiting=slot===0&&held.includes(unit);this.paths.push({item:unit.item,points:unit.leaving?route(unit,b,target):[unit.from,target],waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
+   queue.forEach((unit,slot)=>{const target=queuePoint(b,slot,geometry.inputs.get(b.id)),waiting=slot===0&&held.includes(unit)&&geometry.ends.get(b.id)===b.id;this.paths.push({item:unit.item,points:unit.leaving?route(unit,b,target):shiftWithinBelt(unit.from,target,b),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
   }
   this.queues=nextQueues;this.state=state;this.layout=state.buildings;
  }
  packets(state,interpolate=true){
   if(interpolate&&this.state===state&&this.layout===state.buildings)return this.paths.map(path=>({item:path.item,count:1,...sample(path.points,this.phase),waiting:path.waiting,stop:path.stop}));
-  const packets=[];
+  const packets=[],geometry=this.geometry(state);
   for(const b of state.buildings){if(b.type!=='belt')continue;
    const order=this.state===state&&this.layout===state.buildings?this.queues.get(b.id):null;
    const items=order||Object.entries(b.inv).flatMap(([item,n])=>Array.from({length:n},()=>item));
-   items.forEach((item,slot)=>{const waiting=slot===0&&b.status==='出口堵塞';packets.push({item,count:1,...queuePoint(b,slot),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
+   items.forEach((item,slot)=>{const waiting=slot===0&&b.status==='出口堵塞'&&geometry.ends.get(b.id)===b.id;packets.push({item,count:1,...queuePoint(b,slot,geometry.inputs.get(b.id)),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
   }
   return packets;
  }

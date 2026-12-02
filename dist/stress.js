@@ -1,4 +1,4 @@
-import {freshState,makeBuilding,MAX_SIZE,validateState,total} from './engine.js?v=0.9.2';
+import {freshState,makeBuilding,MAX_SIZE,validateState,total} from './engine.js?v=0.9.3';
 export function createStressState(count=1000){
  if(![500,1000].includes(count))throw new Error('測試規模需為 500 或 1,000');
  const s=freshState({scenario:'legacy'});s.size=MAX_SIZE;s.tech=['thermal','land10','land12','land32'];s.order=10;s.tutorial={mode:'legacy',step:6,practiceId:null};s.buildings=[];s.nextId=1;s.cash=1e6;
