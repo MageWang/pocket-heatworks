@@ -1,4 +1,4 @@
-import {at,DIRECTIONS} from './engine.js?v=0.9.4';
+import {at,DIRECTIONS} from './engine.js?v=0.10.0';
 
 const itemKey=(id,item)=>id+':'+item;
 const centre=b=>({x:b.x+.5,y:b.y+.5});
@@ -71,25 +71,25 @@ export class SimulationView {
     const unit=source?.type==='belt'?before.get(source.id).find(u=>u.item===t.item&&!u.leaving):{item:t.item,from:source?queuePoint(source,i):{x:t.fromX+.5,y:t.fromY+.5},dir:source?.dir||0};
     if(!unit)continue;unit.leaving=true;
     if(dest?.type==='belt'){if(!arrivals.has(dest.id))arrivals.set(dest.id,[]);arrivals.get(dest.id).push(unit);}
-    else this.paths.push({item:unit.item,points:route(unit,dest,dest?centre(dest):{x:t.toX+.5,y:t.toY+.5})});
+    else this.paths.push({item:unit.item,ownerId:dest?.id??null,store:dest?'inv':'delivery',points:route(unit,dest,dest?centre(dest):{x:t.toX+.5,y:t.toY+.5})});
    }
   }
   for(const b of state.buildings){if(b.type!=='belt')continue;
    const held=before.get(b.id).filter(u=>!u.leaving),queue=[...held,...(arrivals.get(b.id)||[])];nextQueues.set(b.id,queue.map(u=>u.item));
-   queue.forEach((unit,slot)=>{const target=queuePoint(b,slot,geometry.inputs.get(b.id)),waiting=slot===0&&held.includes(unit)&&geometry.ends.get(b.id)===b.id;this.paths.push({item:unit.item,points:unit.leaving?route(unit,b,target):shiftWithinBelt(unit.from,target,b),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
+   queue.forEach((unit,slot)=>{const target=queuePoint(b,slot,geometry.inputs.get(b.id)),waiting=slot===0&&held.includes(unit)&&geometry.ends.get(b.id)===b.id;this.paths.push({item:unit.item,ownerId:b.id,store:'inv',points:unit.leaving?route(unit,b,target):shiftWithinBelt(unit.from,target,b),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
   }
   this.queues=nextQueues;this.state=state;this.layout=state.buildings;
  }
  packets(state,interpolate=true){
-  if(interpolate&&this.state===state&&this.layout===state.buildings)return this.paths.map(path=>({item:path.item,count:1,...sample(path.points,this.phase),waiting:path.waiting,stop:path.stop}));
+  if(interpolate&&this.state===state&&this.layout===state.buildings)return this.paths.map(path=>({item:path.item,count:1,ownerId:path.ownerId,store:path.store,...sample(path.points,this.phase),waiting:path.waiting,stop:path.stop}));
   const packets=[],geometry=this.geometry(state);
   for(const b of state.buildings){if(b.type!=='belt')continue;
    const order=this.state===state&&this.layout===state.buildings?this.queues.get(b.id):null;
    const items=order||Object.entries(b.inv).flatMap(([item,n])=>Array.from({length:n},()=>item));
-   items.forEach((item,slot)=>{const waiting=slot===0&&b.status==='出口堵塞'&&geometry.ends.get(b.id)===b.id;packets.push({item,count:1,...queuePoint(b,slot,geometry.inputs.get(b.id)),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
+   items.forEach((item,slot)=>{const waiting=slot===0&&b.status==='出口堵塞'&&geometry.ends.get(b.id)===b.id;packets.push({item,count:1,ownerId:b.id,store:'inv',...queuePoint(b,slot,geometry.inputs.get(b.id)),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
   }
   return packets;
  }
 }
 
-export function beltInputs(state,b){return DIRECTIONS.flatMap(([dx,dy],dir)=>{const n=at(state,b.x+dx,b.y+dy);return n&&['belt','warehouse','miner','furnace','assembler'].includes(n.type)&&n.dir===(dir+2)%4?[dir]:[];});}
+export function beltInputs(state,b){return DIRECTIONS.flatMap(([dx,dy],dir)=>{const n=at(state,b.x+dx,b.y+dy);return n&&['belt','warehouse','miner','furnace','assembler','lab'].includes(n.type)&&n.dir===(dir+2)%4?[dir]:[];});}

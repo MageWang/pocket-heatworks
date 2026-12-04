@@ -64,7 +64,7 @@ test('a full assembler or lab leaves cargo queued at the outlet in all four dire
 test('when a lab takes one item the remaining rear item moves forward and waits at the inlet',()=>{
  const s=empty();add(s,'solar',0,0);const belt=add(s,'belt',2,3),lab=add(s,'lab',3,3);belt.inv.part=2;lab.inv.part=10;lab.progress=3000;
  const view=new SimulationView();view.advance(1.5,{},moves=>tick(s,moves));const packets=view.packets(s),waiting=packets.find(p=>p.waiting),moving=packets.find(p=>!p.waiting);
- assert.equal(belt.inv.part,1);assert.equal(lab.inv.part,10);assert.equal(s.research,1);assert.equal(packets.length,2);
+ assert.equal(belt.inv.part,1);assert.equal(lab.inv.part,10);assert.equal(lab.out.researchData,1);assert.equal(packets.length,2);
  close(waiting.x,2.59);close(moving.x,3.17);assert.ok(moving.x>waiting.x);
  view.advance(.499,{},moves=>tick(s,moves));close(view.packets(s).find(p=>p.waiting).x,2.8395);
  view.advance(.001,{},moves=>tick(s,moves));assert.equal(view.packets(s).length,1);close(view.packets(s)[0].x,2.84);assert.equal(view.packets(s)[0].waiting,true);

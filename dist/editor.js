@@ -1,15 +1,14 @@
-import {DEFS,DIRECTIONS,ITEMS,at,place,remove,oreAt,coalAt,copperAt,total,validateState,machineRecipe,kitItem,MAX_DEVICES} from './engine.js?v=0.9.4';
+import {DEFS,DIRECTIONS,ITEMS,at,place,remove,oreAt,coalAt,copperAt,total,validateState,machineRecipe,kitItem,MAX_DEVICES} from './engine.js?v=0.10.0';
 
 export const inputItem = type => ({furnace:'ore',assembler:'plate',lab:'part',reactor:'coal'})[type] || null;
-export const hasOutput = b => ['miner','belt','warehouse','furnace','assembler'].includes(b.type);
+export const hasOutput = b => ['miner','belt','warehouse','furnace','assembler','lab'].includes(b.type);
 export const hasInput = b => ['belt','warehouse','furnace','assembler','lab','reactor'].includes(b.type);
 const dirTo = (a,b) => DIRECTIONS.findIndex(([dx,dy])=>b.x-a.x===dx&&b.y-a.y===dy);
 const samePosition = (a,b) => a.x===b.x&&a.y===b.y;
 function contents(b){const out={};for(const inv of [b.inv,b.out])for(const[k,n]of Object.entries(inv))out[k]=(out[k]||0)+n;return out;}
 function reclaim(s,b){for(const[k,n]of Object.entries(contents(b)))s.recovery[k]=(s.recovery[k]||0)+n;}
 
-// Transactions keep production, research and earned money running independently.
-// Only touched layout and the transaction's actual cash/recovery deltas are undone.
+// Only touched layout and actual item deltas are undone; production continues independently.
 export function edit(s,label,operation){
   const trial=structuredClone(s),before=new Map(s.buildings.map(b=>[b.id,b]));
   const result=operation(trial)||{};if(result.error)return result;
@@ -21,14 +20,13 @@ export function edit(s,label,operation){
   if(!changes.length)return {error:'布局沒有改變'};
   const recoveryDelta={};for(const k of Object.keys(ITEMS))recoveryDelta[k]=(trial.recovery[k]||0)-(s.recovery[k]||0);
   const inventoryDelta={};for(const k of Object.keys(ITEMS))inventoryDelta[k]=(trial.crafting?.inventory[k]||0)-(s.crafting?.inventory[k]||0);
-  const entry={label,changes,cashDelta:trial.cash-s.cash,recoveryDelta,inventoryDelta};
+  const entry={label,changes,recoveryDelta,inventoryDelta};
   try{validateState(trial);}catch{return {error:'這次操作無法完成，原本布局已保留'};}
   Object.assign(s,trial);return {...result,entry};
 }
 export function undoEdit(s,entry){
   if(!entry)return {error:'目前沒有可撤銷的操作'};
-  const trial=structuredClone(s);trial.cash-=entry.cashDelta;
-  if(trial.cash<0)return {error:`需要 ${Math.ceil(-entry.cashDelta)} C 才能恢復已拆除的設備`};
+  const trial=structuredClone(s);
   for(const[k,n]of Object.entries(entry.inventoryDelta||{})){const value=(trial.crafting?.inventory[k]||0)-n;if(value<0)return {error:`${ITEMS[k]}已使用，無法撤銷這次操作`};trial.crafting.inventory[k]=value;}
   for(const c of [...entry.changes].reverse()){
     if(!c.before){const b=trial.buildings.find(b=>b.id===c.after.id);if(!b)return {error:'布局已變更，無法復原這次操作'};reclaim(trial,b);trial.buildings=trial.buildings.filter(v=>v.id!==b.id);}
@@ -45,7 +43,7 @@ export function undoEdit(s,entry){
 export function previewPlace(s,type,x,y,dir=0){
   const trial=structuredClone(s),old=at(trial,x,y);
   if(old){if(old.type!=='belt'||type==='belt')return {error:'這格已有設備；點選設備可直接拖移'};remove(trial,old.id);}
-  const r=place(trial,type,x,y,dir);return r.error?r:{cost:s.economy==='materials'?0:DEFS[type].cost-(old?.spent||0),replaces:!!old,dir};
+  const r=place(trial,type,x,y,dir);return r.error?r:{cost:0,replaces:!!old,dir};
 }
 export function placeDevice(s,type,x,y,dir=0){
   return edit(s,`${at(s,x,y)?.type==='belt'?'替換輸送帶為':'建造'}${DEFS[type]?.name||'設備'}`,trial=>{
@@ -73,7 +71,7 @@ export function removeDevice(s,id){const b=s.buildings.find(b=>b.id===id);if(!b)
 
 export function outputItem(s,b,visited=new Set()){
   if(!b||visited.has(b.id))return null;visited.add(b.id);
-  if(['miner','furnace','assembler'].includes(b.type))return machineRecipe(b)?.output||null;
+  if(['miner','furnace','assembler','lab'].includes(b.type))return machineRecipe(b)?.output||null;
   if(b.type==='warehouse'||b.type==='belt'){
     const item=Object.entries(b.inv).find(([,n])=>n>0)?.[0];if(item)return item;
     for(const other of s.buildings){const[dx,dy]=DIRECTIONS[other.dir];if(other.x+dx===b.x&&other.y+dy===b.y){const result=outputItem(s,other,visited);if(result)return result;}}
@@ -120,9 +118,8 @@ export function planConnection(s,sourceId,target){
     }
   }
   if(!path)return {error:'找不到可連接的路徑；請移動設備或旋轉出入口'};
-  const count=path.slice(1).filter(p=>!at(s,p.x,p.y)&&!(p.x===8&&p.y===2)).length,cost=s.economy==='materials'?0:count*DEFS.belt.cost;
-  if(s.economy==='materials'&&(s.crafting.inventory.kit_belt||0)<count)return {error:`需要 ${count} 個輸送帶成品，請先製造或收取`,path,cost,count};
-  if(s.cash<cost)return {error:`需要 ${cost} C，資金不足`,path,cost,count};
+  const count=path.slice(1).filter(p=>!at(s,p.x,p.y)&&!(p.x===8&&p.y===2)).length,cost=0;
+  if((s.crafting.inventory.kit_belt||0)<count)return {error:`需要 ${count} 個輸送帶成品，請先製造或收取`,path,cost,count};
   return {path,cost,count,sourceId,target:{x:target.x,y:target.y},item};
 }
 export function connectDevices(s,sourceId,target){
@@ -142,6 +139,6 @@ export function layPath(s,path,{sourceId=null,target=null,label=null,fallback=0}
       if(old){if(old.type!=='belt')return {error:'路徑有設備擋住'};old.dir=dir;continue;}
       const r=place(trial,'belt',p.x,p.y,dir);if(r.error)return r;count++;
     }
-    return {count,cost:trial.economy==='materials'?0:count*DEFS.belt.cost};
+    return {count,cost:0};
   });
 }

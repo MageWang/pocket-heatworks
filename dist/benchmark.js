@@ -1,7 +1,7 @@
-import {tick,MAX_SIZE} from './engine.js?v=0.9.4';
-import {createStressState,stressInventory} from './stress.js?v=0.9.4';
-import {drawMachine,drawCargo} from './art.js?v=0.9.4';
-import {SimulationView,beltInputs} from './simulation-view.js?v=0.9.4';
+import {tick,MAX_SIZE} from './engine.js?v=0.10.0';
+import {createStressState,stressInventory} from './stress.js?v=0.10.0';
+import {drawMachine,drawCargo} from './art.js?v=0.10.0';
+import {SimulationView,beltInputs} from './simulation-view.js?v=0.10.0';
 const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d'),TILE=48,sprites=new Map(),simulation=new SimulationView(.1);let state=createStressState(),camera={x:0,y:0,z:1},width=800,height=600,dpr=1,drag=null,paused=false,last=performance.now(),frames=0,measuredAt=last,simMs=0,steps=0;
 let inputs=new Map(state.buildings.map(b=>[b.id,beltInputs(state,b)]));
 function resize(){const r=canvas.getBoundingClientRect();width=r.width;height=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=width*dpr;canvas.height=height*dpr;}
