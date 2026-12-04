@@ -1,4 +1,4 @@
-import {at,DIRECTIONS} from './engine.js?v=0.10.0';
+import {at,DIRECTIONS} from './engine.js?v=0.11.0';
 
 const itemKey=(id,item)=>id+':'+item;
 const centre=b=>({x:b.x+.5,y:b.y+.5});

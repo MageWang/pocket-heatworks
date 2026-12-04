@@ -1,4 +1,7 @@
+import {EQUIPMENT_NAMES} from './catalog.js?v=0.11.0';
 export const PATHS={
+ search:'m21 21-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
+ star:'m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z',
  core:'M12 2 3 7v10l9 5 9-5V7z M12 7v10 M7.5 9.5l9 5 M7.5 14.5l9-5',
  coin:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M15 8h-4a2.5 2.5 0 0 0 0 5h2a2.5 2.5 0 0 1 0 5H9 M12 6v2 M12 18v1',
  flask:'M9 3h6 M10 3v6L4 19q-.6 2 2 2h12q2.6 0 2-2L14 9V3 M7 15h10 M10 17h.01 M14 18h.01',
@@ -83,6 +86,23 @@ export function drawMachine(c,type,x,y,size,dir=0,active=true,time=0,heat=0,inpu
  c.restore();
 }
 export function drawOre(c,x,y,size,coal=false,copper=false){c.save();c.translate(x,y);c.scale(size/48,size/48);const rocks=[[12,26,7],[22,19,8],[32,26,7],[20,31,7]];for(const [rx,ry,r]of rocks){c.fillStyle=coal?'#515d50':copper?'#ad795b':'#889685';c.beginPath();c.moveTo(rx-r,ry);c.lineTo(rx-r*.4,ry-r);c.lineTo(rx+r*.6,ry-r*.8);c.lineTo(rx+r,ry+r*.3);c.lineTo(rx,ry+r*.7);c.closePath();c.fill();line(c,[[rx-r*.3,ry-r*.5],[rx+r*.3,ry-r*.4]],coal?'#73816a':copper?'#e2ac7d':'#a7b69b',1);}c.restore();}
-const ITEM_COLORS={ore:'#c2c2aa',coal:'#323c32',plate:'#a3bac2',part:'#cfbf8e',copperOre:'#c48961',copperPlate:'#d9956d',gear:'#abc1ce',wire:'#dca677',circuit:'#94ca98',motor:'#a8d6d2',frame:'#c6c9ac'};
-export function drawCargo(c,packet,tile){const x=packet.x*tile,y=packet.y*tile;c.fillStyle=ITEM_COLORS[packet.item]||'#a8d5be';c.strokeStyle='#253223';c.lineWidth=1;c.fillRect(x-4,y-4,8,8);c.strokeRect(x-4,y-4,8,8);}
+const ITEM_COLORS={ore:'#c2c2aa',coal:'#323c32',plate:'#a3bac2',part:'#cfbf8e',copperOre:'#c48961',copperPlate:'#d9956d',gear:'#abc1ce',wire:'#dca677',circuit:'#94ca98',motor:'#a8d6d2',frame:'#c6c9ac',researchData:'#c7b5df'};
+export function drawItem(c,item,x,y,size){
+ c.save();c.translate(x,y);c.scale(size/48,size/48);const color=ITEM_COLORS[item]||'#a8d5be',type=item.startsWith('kit_')?item.slice(4):null;
+ if(type&&EQUIPMENT_NAMES[type])drawMachine(c,type,0,0,48,0,true,0);
+ else if(['ore','copperOre','coal'].includes(item)){c.fillStyle=color;c.strokeStyle=item==='coal'?'#9aa38c':'#36483d';c.lineWidth=2;c.beginPath();for(const[i,p]of[[9,34],[6,21],[18,7],[35,11],[42,29],[29,41]].entries())i?c.lineTo(...p):c.moveTo(...p);c.closePath();c.fill();c.stroke();line(c,[[17,12],[15,25],[31,34]],item==='coal'?'#74816c':'#e4ddbc',2);}
+ else if(item==='plate'||item==='copperPlate'){rect(c,5,17,37,23,'#293b32',2);rect(c,7,11,34,23,color,2);line(c,[[10,15],[35,15]],'#d7dfcc',2);line(c,[[11,29],[37,29]],'#435a4e',2);}
+ else if(item==='gear'){c.save();c.translate(24,24);for(let i=0;i<8;i++){c.save();c.rotate(i*Math.PI/4);rect(c,-4,-21,8,12,color,1);c.restore();}circle(c,0,0,16,color);circle(c,0,0,7,'#293e32');circle(c,0,0,3,'#cdd8c2');c.restore();}
+ else if(item==='wire'){rect(c,7,11,34,27,'#614d38',4);for(let i=0;i<6;i++){c.beginPath();c.ellipse(12+i*5,24,5,16,0,0,Math.PI*2);c.strokeStyle=color;c.lineWidth=3;c.stroke();}line(c,[[34,30],[43,39]],color,3);}
+ else if(item==='circuit'){rect(c,6,7,36,35,'#416b50',3);rect(c,17,16,14,15,'#263f36',1);for(let i=0;i<3;i++){line(c,[[9,14+i*9],[15,14+i*9],[15,19+i*4]],color,2);line(c,[[31,17+i*6],[39,17+i*6]],'#d4c38e',2);}for(const p of[[11,11],[37,37]])circle(c,...p,2,'#d8cea4');}
+ else if(item==='motor'){rect(c,7,15,30,22,color,7);rect(c,3,20,6,12,'#6e8c7a',2);rect(c,36,22,9,6,'#c0cbbc',1);for(let i=0;i<3;i++)line(c,[[14+i*6,19],[14+i*6,33]],'#51786d',2);}
+ else if(item==='frame'){c.strokeStyle=color;c.lineWidth=6;c.strokeRect(8,9,31,30);line(c,[[10,12],[36,36]],'#91a18b',4);for(const p of[[9,10],[38,38]])circle(c,...p,3,'#d5dbc1');}
+ else if(item==='researchData'){rect(c,10,5,29,38,color,2);rect(c,14,10,13,5,'#514d6d',1);line(c,[[16,21],[33,21]],'#746c8b',2);line(c,[[16,27],[33,27]],'#746c8b',2);line(c,[[16,33],[27,33]],'#746c8b',2);}
+ else{rect(c,6,8,12,31,color,2);rect(c,16,28,26,12,color,2);circle(c,12,15,3,'#3c5141');circle(c,33,34,3,'#3c5141');}
+ c.restore();
+}
+const itemSprites=new Map();
+function itemSprite(item){if(!itemSprites.has(item)){const canvas=document.createElement('canvas');canvas.width=96;canvas.height=96;drawItem(canvas.getContext('2d'),item,0,0,96);itemSprites.set(item,canvas);}return itemSprites.get(item);}
+export function itemCanvas(item,size=36){const canvas=document.createElement('canvas');canvas.width=size*2;canvas.height=size*2;canvas.setAttribute('aria-hidden','true');canvas.getContext('2d').drawImage(itemSprite(item),0,0,canvas.width,canvas.height);return canvas;}
+export function drawCargo(c,packet,tile){const x=packet.x*tile,y=packet.y*tile;if(typeof document==='undefined')drawItem(c,packet.item,x-6,y-6,12);else c.drawImage(itemSprite(packet.item),x-6,y-6,12,12);}
 export function iconCanvas(type,size=48){const canvas=document.createElement('canvas');canvas.width=size*2;canvas.height=size*2;const c=canvas.getContext('2d');c.scale(2,2);drawMachine(c,type,0,0,size,0,true,0);return canvas;}
