@@ -43,3 +43,7 @@
 @media(max-width:900px) and (max-height:500px) and (min-aspect-ratio:4/3){.context-actions{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(44px,1fr))}}
 
 #modal-content #library-status{font-size:14px;line-height:1.5;color:#deedc7;margin:0 0 8px}#library-status:empty{display:none}.item-library button:focus-visible{outline:2px solid #d9ecc6;outline-offset:2px}
+
+#contract-panel{margin:12px 0;padding:10px;border:1px solid var(--border);border-radius:7px}#contract-panel>div{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14px;padding:5px 0}#contract-panel b{white-space:nowrap;color:#d6e7bf;font-variant-numeric:tabular-nums}#contract-panel p{font-size:14px;line-height:1.6;margin:6px 0}
+
+#port-route{font-size:14px;line-height:1.7}#port-route summary{cursor:pointer;min-height:44px;align-content:center}#port-stages{margin:6px 0 10px;padding-left:2em;color:var(--muted)}#port-stages [aria-current=step]{color:var(--text);font-weight:600}#port-route[hidden]{display:none}

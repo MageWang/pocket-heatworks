@@ -1,5 +1,5 @@
-import {ITEMS,RECIPES,EQUIPMENT_NAMES} from './catalog.js?v=0.11.0';
-import {DEFS,oreAt,copperAt,coalAt,at} from './engine.js?v=0.11.0';
+import {ITEMS,RECIPES,EQUIPMENT_NAMES} from './catalog.js?v=0.12.0';
+import {DEFS,oreAt,copperAt,coalAt,at} from './engine.js?v=0.12.0';
 
 export const ITEM_GROUPS={all:'全部',materials:'原料',parts:'零件',equipment:'設備'};
 export const ITEM_ORDER=['ore','copperOre','coal','plate','copperPlate','gear','wire','frame','circuit','motor','part','researchData',...Object.keys(EQUIPMENT_NAMES).map(type=>'kit_'+type)];

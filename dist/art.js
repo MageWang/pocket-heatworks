@@ -1,4 +1,4 @@
-import {EQUIPMENT_NAMES} from './catalog.js?v=0.11.0';
+import {EQUIPMENT_NAMES} from './catalog.js?v=0.12.0';
 export const PATHS={
  search:'m21 21-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
  star:'m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z',

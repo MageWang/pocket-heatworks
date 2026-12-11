@@ -1,7 +1,7 @@
-import {RECIPES,DEFS} from './engine.js?v=0.11.0';
-import {planCraft,craftCombined,baseRequirements,gatherAt} from './crafting.js?v=0.11.0';
-import {ITEM_GROUPS,itemInfo,listItems,readySourceIndex,readyCount,resourceLocations,collectSource,collectReady,normalizeFavorites} from './inventory.js?v=0.11.0';
-import {svg,itemCanvas} from './art.js?v=0.11.0';
+import {RECIPES,DEFS} from './engine.js?v=0.12.0';
+import {planCraft,craftCombined,baseRequirements,gatherAt} from './crafting.js?v=0.12.0';
+import {ITEM_GROUPS,itemInfo,listItems,readySourceIndex,readyCount,resourceLocations,collectSource,collectReady,normalizeFavorites} from './inventory.js?v=0.12.0';
+import {svg,itemCanvas} from './art.js?v=0.12.0';
 const PREF_KEY='heatworks-item-library-v1';
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=n=>n.toLocaleString('en-US');

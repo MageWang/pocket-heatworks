@@ -1,4 +1,4 @@
-import {DEFS,DIRECTIONS,ITEMS,at,place,remove,oreAt,coalAt,copperAt,total,validateState,machineRecipe,kitItem,MAX_DEVICES} from './engine.js?v=0.11.0';
+import {acceptsDirection,DEFS,DIRECTIONS,ITEMS,at,place,remove,oreAt,coalAt,copperAt,total,validateState,machineRecipe,kitItem,MAX_DEVICES} from './engine.js?v=0.12.0';
 
 export const inputItem = type => ({furnace:'ore',assembler:'plate',lab:'part',reactor:'coal'})[type] || null;
 export const hasOutput = b => ['miner','belt','warehouse','furnace','assembler','lab'].includes(b.type);
@@ -111,7 +111,7 @@ export function planConnection(s,sourceId,target){
       const isTarget=samePosition(next,target),isStation=next.x===8&&next.y===2;
       if(next.x<0||next.y<0||next.x>=s.size||next.y>=s.size){if(!(isTarget&&isStation))continue;}
       if(isStation&&!isTarget)continue;
-      if(isTarget&&dest&&!['belt','warehouse'].includes(dest.type)&&next.dir!==dest.dir)continue;
+      if(isTarget&&dest&&!acceptsDirection(dest,item,next.dir))continue;
       const occupied=at(s,next.x,next.y);if(occupied&&!isTarget&&occupied.type!=='belt')continue;
       if(occupied?.type==='belt'&&item&&Object.entries(occupied.inv).some(([k,n])=>n>0&&k!==item))continue;
       seen.add(k);queue.push([...route,{x:next.x,y:next.y}]);

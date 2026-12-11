@@ -1,4 +1,5 @@
-import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.11.0';
+import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.12.0';
+import {currentContract,newContractState,record,gridLoad,finishSecond,validateContract} from './campaign.js?v=0.12.0';
 export {ITEMS,RECIPES,kitItem,recipeById};
 export const VERSION = 2;
 export const MAX_SIZE=32,MAX_DEVICES=1024;
@@ -40,7 +41,7 @@ export const TUTORIAL_STEPS = [
   {action:'ship',title:'驗收三件工業零件',hint:'讓產線實際交付 3 件零件。若暫停中請先繼續；可增加太陽能板改善供電。',button:'查看產線'}
 ];
 export const tutorialSteps = s => s.tutorial?.mode==='repair'?TUTORIAL_STEPS:LEGACY_TUTORIAL_STEPS;
-export function activeOrder(s){const order=ORDERS[s.order];return s.order===0&&s.tutorial?.mode!=='repair'?{...order,name:'工廠基本操作',desc:'完成原有練習倉庫的六種基本操作，領取物資獎勵。'}:order;}
+export function activeOrder(s){const order=currentContract(s)||ORDERS[s.order];return s.order===0&&s.tutorial?.mode!=='repair'?{...order,name:'工廠基本操作',desc:'完成原有練習倉庫的六種基本操作，領取物資獎勵。'}:order;}
 export const ORDERS = [
  {name:'修復第一條產線',desc:'恢復供電與物流，實際交付 3 件零件。',goal:TUTORIAL_STEPS.length,kind:'tutorial'},
  {name:'製造第一台採掘機',desc:'由材料製作 1 台新採掘機；工作台可一起製作前置零件。既有的啟動設備不計入。',goal:1,kind:'minerCrafted'},
@@ -74,7 +75,7 @@ export function freshState({scenario='repair'}={}) {
   for(const [t,x,y,dir=0] of layout)s.buildings.push(makeBuilding(t,x,y,dir,s.nextId++));
   for(const b of s.buildings){b.buildSource='kit';b.spent=0;}
   s.metrics=legacy?{power:16,demand:10,used:10,surplus:6,supply:1,thermal:0,cooling:0}:{power:0,demand:2,used:0,surplus:0,supply:0,thermal:0,cooling:0};
-  if(!legacy)tickInitialStatus(s);
+  if(!legacy){s.campaign=newContractState();tickInitialStatus(s);}
   return s;
 }
 function tickInitialStatus(s){for(const b of s.buildings)b.status=DEFS[b.type].power>0?'缺少電力':'等待物料';}
@@ -111,15 +112,25 @@ function receiveType(b,item) {
   if(b.type==='belt'||b.type==='warehouse')return true;
   return b.type==='reactor'?item==='coal':!!machineRecipe(b)?.inputs[item];
 }
+// Multi-input assembly keeps its rear universal intake and adds a dedicated side port.
+export function sideIngredient(b){
+  return b.type==='assembler'?Object.keys(machineRecipe(b).inputs)[1]:undefined;
+}
+export function acceptsDirection(b,item,dir){
+  if(b.type==='belt'||b.type==='warehouse'||dir===b.dir)return true;
+  return !!item&&item===sideIngredient(b)&&dir===(b.dir+1)%4;
+}
 function accepts(b,item,sx,sy) {
   if(!receiveType(b,item))return false;
   if(b.type==='belt'||b.type==='warehouse')return true;
-  const [dx,dy]=DIRECTIONS[b.dir];return b.x-dx===sx&&b.y-dy===sy;
+  const incoming=DIRECTIONS.findIndex(([dx,dy])=>sx+dx===b.x&&sy+dy===b.y);
+  return acceptsDirection(b,item,incoming);
 }
 function storage(b) { return ['belt','warehouse'].includes(b.type)?b.inv:b.out; }
 export function tick(s,transfers=null) {
   const bs=[...s.buildings].sort((a,b)=>a.id-b.id), map=new Map(bs.map(b=>[key(b.x,b.y),b]));
   const before=new Map(bs.map(b=>[b.id,{...storage(b)}]));
+  const researchBefore=s.stats.labResearch;
   const coolers=bs.filter(b=>b.type==='cooler'), exchangers=bs.filter(b=>b.type==='exchanger'), reactors=bs.filter(b=>b.type==='reactor');
   const solar=sum(bs,b=>b.type==='solar'?8:0), coolDemand=coolers.length*2;
   const coolingSupply=coolDemand?Math.min(1,solar/coolDemand):1;
@@ -157,6 +168,8 @@ export function tick(s,transfers=null) {
   let availablePower=Math.max(0,gross-coolingUsed), demand=coolDemand,used=coolingUsed;
   for(const c of coolers)c.status=solar===0?'缺少電力':coolingSupply<1?'供電不足':c.rate?'排熱運轉':'待機冷卻';
   for(const e of exchangers)e.status=e.rate?'熱能發電':'需要相鄰熱源與冷卻塔';
+  const requestedLoad=gridLoad(s), servedLoad=Math.min(requestedLoad,availablePower);
+  availablePower-=servedLoad;demand+=requestedLoad;used+=servedLoad;
   const consumers=bs.filter(b=>recipe(b));
   function isReady(b){const r=recipe(b);return Object.entries(r.inputs).every(([item,amount])=>(b.inv[item]||0)>=amount)&&(!r.output||total(b.out)+r.count<=10);}
   const ready=consumers.filter(isReady);
@@ -169,7 +182,7 @@ export function tick(s,transfers=null) {
       const r=recipe(b);b.rate=factor;b.status=factor===1?'運轉中':factor>0?'供電不足':'缺少電力';b.progress+=Math.round(1000*factor);
       while(b.progress>=r.time&&isReady(b)){
         b.progress-=r.time;for(const [item,amount]of Object.entries(r.inputs))b.inv[item]-=amount;
-        if(r.output){b.out[r.output]=(b.out[r.output]||0)+r.count;if(r.output==='kit_miner')s.stats.minerCrafted=(s.stats.minerCrafted||0)+r.count;if(b.type==='lab')s.stats.labResearch+=r.count;}
+        if(r.output){if(currentContract(s))record(s,'make_'+r.output,r.count);b.out[r.output]=(b.out[r.output]||0)+r.count;if(r.output==='kit_miner')s.stats.minerCrafted=(s.stats.minerCrafted||0)+r.count;if(b.type==='lab')s.stats.labResearch+=r.count;}
 
       }
     }
@@ -204,16 +217,32 @@ export function tick(s,transfers=null) {
         transfers?.push({fromId:b.id,toId:null,fromX:b.x,fromY:b.y,toX:x,toY:y,item,count:delivered});continue;
       }
       const dest=map.get(key(x,y));if(!dest||!accepts(dest,item,b.x,b.y))continue;
-      if(dest.type!=='warehouse'&&received.has(dest.id)&&received.get(dest.id)!==b.id)continue;
+      if(dest.type!=='warehouse'&&!sideIngredient(dest)&&received.has(dest.id)&&received.get(dest.id)!==b.id)continue;
       const cap=dest.type==='warehouse'?200:dest.type==='belt'?2:10;
-      const moved=Math.min(count,cap-total(dest.inv));if(moved<=0)continue;
-      dest.inv[item]=(dest.inv[item]||0)+moved;source[item]-=moved;budget-=moved;received.set(dest.id,b.id);
+      // Reserve room for the rest of a batch when a fast ingredient arrives first.
+      const inputs=dest.type==='assembler'?machineRecipe(dest).inputs:{};
+      let reserved=0;
+      for(const [other,required] of Object.entries(inputs)){
+        if(other!==item)reserved+=Math.max(0,required-(dest.inv[other]||0));
+      }
+      const moved=Math.min(count,cap-total(dest.inv)-reserved);if(moved<=0)continue;
+      dest.inv[item]=(dest.inv[item]||0)+moved;if(currentContract(s)){
+        if(dest.type==='warehouse'&&b.type!=='warehouse')record(s,'store_'+item,moved);
+        if(dest.type==='lab'&&item==='part')record(s,'feed_part',moved);
+        if(dest.type==='assembler'&&machineRecipe(dest).id==='circuit'&&item==='wire')record(s,'feed_wire',moved);
+        if(dest.type==='reactor'&&item==='coal')record(s,'fuel',moved);
+      }
+      source[item]-=moved;budget-=moved;received.set(dest.id,b.id);
       transfers?.push({fromId:b.id,toId:dest.id,fromX:b.x,fromY:b.y,toX:x,toY:y,item,count:moved});
     }
     if(total(snapshot)>0&&total(source)>0&&budget===2&&!['reactor','solar','exchanger','cooler','lab'].includes(b.type)&&!(gross===0&&DEFS[b.type].power>0))b.status='出口堵塞';
   }
   const surplus=Math.max(0,gross-used);
   s.stats.shipped+=soldParts;s.stats.plates+=soldPlates;s.stats.exportedPower+=surplus;s.stats.thermalPower+=thermal;s.seconds++;
+  if(currentContract(s)){
+    record(s,'heat',thermal);
+    finishSecond(s,thermal,reactors,soldParts,s.stats.labResearch-researchBefore,requestedLoad-servedLoad);
+  }
   s.metrics={power:gross,demand,used,surplus,supply:demand?Math.min(1,gross/demand):1,thermal,cooling};
   return s;
 }
@@ -259,6 +288,10 @@ export function recordTutorialAction(s,action,{entry,sourceId}={}){
 }
 export function orderProgress(s){
   const order=activeOrder(s);if(!order)return {value:0,goal:0,done:false};
+  if(order.kind==='contract'){
+    const value=order.objectives.filter(obj=>(s.campaign.counts[obj.key]||0)>=obj.target).length;
+    return {value,goal:order.goal,done:value===order.goal};
+  }
   if(order.kind==='tutorial')repairTutorial(s);
   const value=order.kind==='tutorial'?s.tutorial.step:s.stats[order.kind]||0;
   return {value,goal:order.goal,done:value>=order.goal};
@@ -266,11 +299,12 @@ export function orderProgress(s){
 export function claimOrder(s) {
   const order=activeOrder(s);if(!order||!orderProgress(s).done)return {error:order?.kind==='tutorial'?'請先完成產線教學與驗收':'訂單尚未完成'};
   if(Object.entries(order.rewards).some(([item,n])=>(s.crafting.inventory[item]||0)+n>1e9))return {error:'背包庫存已滿，請先使用物料'};
-  for(const[item,n]of Object.entries(order.rewards))s.crafting.inventory[item]=(s.crafting.inventory[item]||0)+n;s.order++;return {order};
+  for(const[item,n]of Object.entries(order.rewards))s.crafting.inventory[item]=(s.crafting.inventory[item]||0)+n;s.order++;if(s.campaign)s.campaign=newContractState();return {order};
 }
 export function unlock(s,id) {
   const t=TECHS.find(t=>t.id===id);if(!t||s.tech.includes(id))return {error:'無法研究此項科技'};
   if(t.requires&&!s.tech.includes(t.requires))return {error:'需要先完成前置科技'};
+  if(id==='final'&&s.campaign&&s.order<10)return {error:'請先完成港區併網驗收'};
   if(id==='final'&&(!s.tech.includes('hotcore')||s.stats.shipped<100))return {error:'需要高效熱源科技與累積出貨 100 零件'};
   if(Object.entries(t.inputs).some(([item,n])=>(s.crafting.inventory[item]||0)<n))return {error:'研究材料不足，請先製作或收取所需物品'};
   for(const[item,n]of Object.entries(t.inputs))s.crafting.inventory[item]-=n;s.tech.push(id);if(id==='land10')s.size=10;if(id==='land12')s.size=12;if(id==='land32')s.size=32;return {tech:t};
@@ -323,6 +357,7 @@ export function validateState(v) {
   }
   for(const k of ['shipped','plates','thermalPower','labResearch','exportedPower','minerCrafted'])if(!Number.isFinite(v.stats[k])||v.stats[k]<0)throw new Error('統計資料無效');
   for(const [k,n]of Object.entries(v.recovery))if(!ITEMS[k]||!Number.isInteger(n)||n<0)throw new Error('回收資料無效');
+  validateContract(v);
   // Blueprints are layout-only and are validated again before applying.
   return v;
 }
