@@ -1,5 +1,5 @@
-import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.12.0';
-import {currentContract,newContractState,record,gridLoad,finishSecond,validateContract} from './campaign.js?v=0.12.0';
+import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.12.1';
+import {currentContract,newContractState,record,gridLoad,finishSecond,validateContract} from './campaign.js?v=0.12.1';
 export {ITEMS,RECIPES,kitItem,recipeById};
 export const VERSION = 2;
 export const MAX_SIZE=32,MAX_DEVICES=1024;
@@ -26,7 +26,7 @@ export const TECHS = [
 ];
 export const LEGACY_TUTORIAL_STEPS = [
   {action:'build',title:'建造練習倉庫',hint:'選倉庫，在標示的空白格點一下建造。',button:'選倉庫'},
-  {action:'move',title:'搬移練習倉庫',hint:'先回到瀏覽，拖練習倉庫本體到另一個空格。',button:'定位倉庫'},
+  {action:'move',title:'搬移練習倉庫',hint:'選倉庫，按「搬移」，再點另一個空格。',button:'定位倉庫'},
   {action:'rotate',title:'旋轉練習倉庫',hint:'點練習倉庫，再按底部「旋轉」。',button:'選取倉庫'},
   {action:'undo',title:'練習撤銷',hint:'按「撤銷」復原剛才操作；若不可用，先旋轉倉庫一次。',button:'選取倉庫'},
   {action:'connect',title:'連接練習輸送帶',hint:'選練習倉庫，按「連線」，再點標示空格。',button:'選取倉庫'},
@@ -35,7 +35,7 @@ export const LEGACY_TUTORIAL_STEPS = [
 export const TUTORIAL_STEPS = [
   {action:'build',title:'恢復基本供電',hint:'先建造一片太陽能板。沒電的設備仍可配置，供電不足只會降速。',button:'選太陽能板'},
   {action:'remove',title:'拆除擋路倉庫',hint:'點標示的倉庫，再按「拆除」，騰出電熔爐的位置。庫存會回收。',button:'定位倉庫'},
-  {action:'move',title:'把電熔爐接回產線',hint:'拖電熔爐到標示空格，接住採掘機送來的礦石。',button:'定位電熔爐'},
+  {action:'move',title:'把電熔爐接回產線',hint:'選電熔爐，按「搬移」再點標示空格，接住採掘機送來的礦石。',button:'定位電熔爐'},
   {action:'rotate',title:'修正輸送帶朝向',hint:'點標示輸送帶，按「旋轉」直到朝東，把金屬板送往組裝機。',button:'選輸送帶'},
   {action:'connect',title:'接通出貨路線',hint:'選組裝機、按「連線」，再點東側出貨站。',button:'選組裝機'},
   {action:'ship',title:'驗收三件工業零件',hint:'讓產線實際交付 3 件零件。若暫停中請先繼續；可增加太陽能板改善供電。',button:'查看產線'}
