@@ -1,13 +1,14 @@
-import {sideIngredient,DEFS,ITEMS,RECIPES,kitItem,machineRecipe,copperAt,MAX_SIZE,TECHS,ORDERS,TUTORIAL_STEPS,tutorialSteps,activeOrder,repairChecks,DIRECTIONS,freshState,at,place,remove,tick,advance,claimOrder,orderProgress,recordTutorialAction,unlock,oreAt,coalAt,total,canPlace,validateState,restoreBlueprint} from './engine.js?v=0.12.2';
-import {setMachineRecipe,supplyMachine,collectMachine,gatherAt,collectFieldItem,collectDelivery} from './crafting.js?v=0.12.2';
-import {svg,hydrateIcons,drawMachine,drawOre,iconCanvas,itemCanvas,drawCargo} from './art.js?v=0.12.2';
-import {saveGame,loadGame} from './storage.js?v=0.12.2';
-import {inputItem,hasInput,hasOutput,edit,undoEdit,previewPlace,placeDevice,previewMove,moveDevice,rotateDevice,removeDevice,suggestDirection,planConnection,connectDevices} from './editor.js?v=0.12.2';
-import {dragIntent,movedEnough,moveTarget,navigationSnapshot,samePair} from './gestures.js?v=0.12.2';
-import {lineCells,rectangleCells,previewBuildBatch,buildDevices,previewRemoveBatch,removeDevices} from './batch.js?v=0.12.2';
-import {SimulationView,beltInputs} from './simulation-view.js?v=0.12.2';
-import {createItemLibrary} from './item-library.js?v=0.12.2';
-import {contracts,startTrial,gridLoad,newContractState} from './campaign.js?v=0.12.2';
+import {product,productName,drawDeposit,drawMachineMarkers,showLegend} from './map-markers.js?v=0.12.3';
+import {sideIngredient,DEFS,ITEMS,RECIPES,kitItem,machineRecipe,copperAt,MAX_SIZE,TECHS,ORDERS,TUTORIAL_STEPS,tutorialSteps,activeOrder,repairChecks,DIRECTIONS,freshState,at,place,remove,tick,advance,claimOrder,orderProgress,recordTutorialAction,unlock,oreAt,coalAt,total,canPlace,validateState,restoreBlueprint} from './engine.js?v=0.12.3';
+import {setMachineRecipe,supplyMachine,collectMachine,gatherAt,collectFieldItem,collectDelivery} from './crafting.js?v=0.12.3';
+import {svg,hydrateIcons,drawMachine,iconCanvas,itemCanvas,drawCargo} from './art.js?v=0.12.3';
+import {saveGame,loadGame} from './storage.js?v=0.12.3';
+import {inputItem,hasInput,hasOutput,edit,undoEdit,previewPlace,placeDevice,previewMove,moveDevice,rotateDevice,removeDevice,suggestDirection,planConnection,connectDevices} from './editor.js?v=0.12.3';
+import {dragIntent,movedEnough,moveTarget,navigationSnapshot,samePair} from './gestures.js?v=0.12.3';
+import {lineCells,rectangleCells,previewBuildBatch,buildDevices,previewRemoveBatch,removeDevices} from './batch.js?v=0.12.3';
+import {SimulationView,beltInputs} from './simulation-view.js?v=0.12.3';
+import {createItemLibrary} from './item-library.js?v=0.12.3';
+import {contracts,startTrial,gridLoad,newContractState} from './campaign.js?v=0.12.3';
 const simulation=new SimulationView();
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=0)=>n>=100000?`${(n/1000).toFixed(1)}K`:n.toLocaleString('en-US',{maximumFractionDigits:d});
@@ -180,9 +181,10 @@ $('tutorial-action').onclick=()=>{
 };
 function renderInspector(){
  const area=$('inspector-content'),b=state.buildings.find(b=>b.id===selected),t=b?.type||tool;
+ const output=b&&product(b);
  $('context-details-label').textContent=b&&['assembler','furnace'].includes(b.type)?'配方':'更多';$('context-actions').hidden=!b||!!batch||!!connection;
  $('quickbuild').hidden=!!b||!!tool||removing||!!batch||!!connection;$('build-actions').hidden=!tool||!!batch;$('batch-actions').hidden=!batch;$('remove-instructions').hidden=!removing||!!batch;$('connection-actions').hidden=!connection;
- $('editor-dock').dataset.mode=batch?'batch':removing?'remove':connection?'connect':b?'device':tool?'build':'browse';$('context-title').textContent=removing?'拆除模式':connection?`連線模式 · ${DEFS[b?.type]?.name||'設備'}`:b?`${DEFS[t].name} · ${b.status}`:tool?`建造${DEFS[t].name}`:'快捷建造';$('context-status').textContent=removing?'點選或框選 · 雙指移動畫面':connection?'點目的地鋪線 · 瀏覽可取消':b?'直接拖移 · 按連線接產線':tool?`${buildPrice(t)} · ${buildStyle==='line'?'拖曳預覽，再確認':'點格子立即放置'}`:'拖空地平移 · 拖設備搬移';
+ $('editor-dock').dataset.mode=batch?'batch':removing?'remove':connection?'connect':b?'device':tool?'build':'browse';$('context-title').textContent=removing?'拆除模式':connection?`連線模式 · ${DEFS[b?.type]?.name||'設備'}`:b?`${DEFS[t].name} · ${b.status}`:tool?`建造${DEFS[t].name}`:'快捷建造';$('context-status').textContent=removing?'點選或框選 · 雙指移動畫面':connection?'點目的地鋪線 · 瀏覽可取消':output?'產物 · '+productName(output):b?'直接拖移 · 按連線接產線':tool?`${buildPrice(t)} · ${buildStyle==='line'?'拖曳預覽，再確認':'點格子立即放置'}`:'拖空地平移 · 拖設備搬移';
  $('build-single').setAttribute('aria-pressed',String(buildStyle==='single'));$('build-line').setAttribute('aria-pressed',String(buildStyle==='line'));renderBatch();
  if(b){document.querySelector('[data-context=collect]').hidden=!total(['belt','warehouse'].includes(b.type)?b.inv:b.out);document.querySelector('[data-context=connect]').hidden=!hasOutput(b);document.querySelector('[data-context=rotate]').disabled=!hasInput(b)&&!hasOutput(b);}
  const key=b?`device:${b.id}:${t}`:tool?`tool:${tool}`:'empty';
@@ -214,12 +216,12 @@ function updateResearchButtons(){for(const btn of document.querySelectorAll('[da
 $('open-research').onclick=showResearch;$('region-button').onclick=showResearch;
 function showWin(){openModal('小島，再次亮起。',`<p class="modal-lead">區域供電站正式啟動。你的工廠，讓這座島重新開始。</p><div class="offline-grid"><div><span>累計出貨</span><strong>${fmt(state.stats.shipped)} 件</strong></div><div><span>熱能發電</span><strong>${fmt(state.stats.thermalPower)} E</strong></div></div><p>你已完成 MVP Demo 的主要目標。工廠仍會持續運轉，你可以繼續最佳化產線、調整熱能模組，或保存一份滿意的布局。</p><button class="primary-button" id="continue-game">繼續建造</button>`,'ISLAND POWER RESTORED');$('modal-content').dataset.kind='win';$('continue-game').onclick=closeModal;}
 function showHelp(welcome=false){
- openModal('三個操作，開始建造',`<div class="welcome-grid"><div>${svg('build')}<b>選設備，點格子</b><p>立即建造，可連續放置<br>放到輸送帶上會自動替換</p></div><div>${svg('connect')}<b>選設備，按連線</b><p>再點目的地即接通<br>遊戲自動處理轉角與入口</p></div><div>${svg('undo')}<b>做錯，直接撤銷</b><p>底部顯示可撤銷動作<br>整批建造與拆除一次復原</p></div></div><h3>調整設備</h3><p>直接拖設備到亮框內，放開就能搬移。紅色叉號表示無法放置。拖回原格可取消，搬完也可撤銷。底部可旋轉與連線，設備詳情中可複製；底部可直接按「拆除」；「更多」可展開庫存與產能。連線需先選設備，再按底部「連線」，最後點目的設備或空格；完成後自動回到瀏覽。</p><h3>製造零件與設備</h3><p>新遊戲使用設備成品建造，右上角「物品」開啟格狀物品庫，可依原料、零件、設備分類，或搜尋名稱與用途。點一個物品查看背包可用與場上待收數量；製作只使用背包物品。缺料時按「找缺料」，可收取產線、倉庫、交付站與回收庫，或定位與手採礦點。設備詳情可加入四格常用快捷列；零庫存與待研究物品也能查看。可選製作 1、5、10 份，每份產量會清楚列出。先由鐵板製作齒輪與機架，由銅板製作銅線，再組合電路、馬達及設備成品。材料不足時，點機器或倉庫的「更多／配方」收取物料；銅礦在 X 7、Y 6。組裝機與電熔爐可選生產配方，手動補料或由輸送帶進料。成品能沿輸送帶送入倉庫，收取後再放置。工作台手工製作不耗電，機器自動製作需要供電。初始只提供有限啟動物資，擴建需繼續生產。所有存檔皆使用物品。工作台可一次合成前置零件；製作採掘機從金屬板起算需 17 鐵板、2 銅板。可直接點場上物料收取，空礦點可手採；採掘機面板也可手動採集。</p><h3>物流排隊</h3><p>每個小物品圖示代表 1 件物料，圖案與物品庫一致。輸送帶塞滿時，整條路線上的物料以一致間距連續排列，轉角也沿帶面排隊。物料停止與排隊表示前方正在等待收料。可檢查前方設備的庫存、方向與配方。</p><h3>開始研究與熱能</h3><p>新開局沒有電源，產線也有待修復的配置。跟著教學卡建造電源、拆掉擋路倉庫、搬回電熔爐、修正輸送帶朝向，再把組裝機接到出貨站。實際交付 3 件零件後才可領獎、研究熱能發電。撤銷可修正操作失誤；撤回必要修復時，教學會回到對應步驟。舊存檔保留原有教學與布局。研究室將工業零件加工為研究資料，點擊產出的資料收進背包，再搭配其他物品完成研究。選組裝機、按「連線」、再點研究室即可自動鋪線。</p><div class="thermal-diagram"><div>冷卻塔</div><div>換熱機</div><div>換熱機</div><div>熱源機組</div></div><p>燃料礦點位於平台左下方。熱源與換熱機、換熱機與冷卻塔都需要正交相鄰；過熱會自動降載。</p><h3>手勢與備份</h3><p>瀏覽時拖空地平移，拖設備搬移，輕點設備可選取；連線需先選設備並按「連線」，再點目的地，也可在連線模式拖曳到終點。只有連線模式顯示放大的金色出料口與藍色進料口。雙指拖曳平移畫面，捏合縮放。拖動設備時鏡頭固定。第二根手指加入會取消未完成的搬移或鋪線，所有手指離開後才能重新操作。選設備後可切換「單點建造」或「拉線建造」。拉線拖曳先預覽數量與成品需求，再按「建造 N 個」；輸送帶也會先預覽再確認。底部「拆除」可輕點選一個或拖曳框選多個，確認設備成品與回收物料後按「拆除 N 個」。紅色選區與虛線建築在確認前都不會改變工廠；「取消選區」可重新選擇，「瀏覽」退出模式。整批操作可一次撤銷。桌面保留滑鼠中鍵或 Alt 加拖曳平移；R 旋轉、Ctrl／⌘ Z 撤銷、Esc 取消、空白鍵暫停。</p><p>設備在未供電時仍可建造、搬移、旋轉與拆除；沒電會停止需要電力的生產，庫存和進度保留。可拆除最後一片太陽能板，補回電源後繼續運轉。輸送帶與倉庫不耗電。本機自動存檔，離線最多 8 小時。撤銷保留後續產出的物料；拆除收回的設備成品若已用掉，需補回成品才能撤銷。領取回收物料、還原布局、匯入或重開遊戲會開始新的撤銷紀錄。</p><button class="primary-button" id="start-game">回到工廠</button>`,'REPAIR THE FACTORY · VERSION 0.12.2');
+ openModal('三個操作，開始建造',`<div class="welcome-grid"><div>${svg('build')}<b>選設備，點格子</b><p>立即建造，可連續放置<br>放到輸送帶上會自動替換</p></div><div>${svg('connect')}<b>選設備，按連線</b><p>再點目的地即接通<br>遊戲自動處理轉角與入口</p></div><div>${svg('undo')}<b>做錯，直接撤銷</b><p>底部顯示可撤銷動作<br>整批建造與拆除一次復原</p></div></div><h3>調整設備</h3><p>直接拖設備到亮框內，放開就能搬移。紅色叉號表示無法放置。拖回原格可取消，搬完也可撤銷。底部可旋轉與連線，設備詳情中可複製；底部可直接按「拆除」；「更多」可展開庫存與產能。連線需先選設備，再按底部「連線」，最後點目的設備或空格；完成後自動回到瀏覽。</p><h3>製造零件與設備</h3><p>新遊戲使用設備成品建造，右上角「物品」開啟格狀物品庫，可依原料、零件、設備分類，或搜尋名稱與用途。點一個物品查看背包可用與場上待收數量；製作只使用背包物品。缺料時按「找缺料」，可收取產線、倉庫、交付站與回收庫，或定位與手採礦點。設備詳情可加入四格常用快捷列；零庫存與待研究物品也能查看。可選製作 1、5、10 份，每份產量會清楚列出。先由鐵板製作齒輪與機架，由銅板製作銅線，再組合電路、馬達及設備成品。材料不足時，點機器或倉庫的「更多／配方」收取物料；銅礦在 X 7、Y 6。組裝機與電熔爐可選生產配方，手動補料或由輸送帶進料。成品能沿輸送帶送入倉庫，收取後再放置。工作台手工製作不耗電，機器自動製作需要供電。初始只提供有限啟動物資，擴建需繼續生產。所有存檔皆使用物品。工作台可一次合成前置零件；製作採掘機從金屬板起算需 17 鐵板、2 銅板。可直接點場上物料收取，空礦點可手採；採掘機面板也可手動採集。</p><h3>物流排隊</h3><p>每個小物品圖示代表 1 件物料，圖案與物品庫一致。輸送帶塞滿時，整條路線上的物料以一致間距連續排列，轉角也沿帶面排隊。物料停止與排隊表示前方正在等待收料。可檢查前方設備的庫存、方向與配方。</p><h3>開始研究與熱能</h3><p>新開局沒有電源，產線也有待修復的配置。跟著教學卡建造電源、拆掉擋路倉庫、搬回電熔爐、修正輸送帶朝向，再把組裝機接到出貨站。實際交付 3 件零件後才可領獎、研究熱能發電。撤銷可修正操作失誤；撤回必要修復時，教學會回到對應步驟。舊存檔保留原有教學與布局。研究室將工業零件加工為研究資料，點擊產出的資料收進背包，再搭配其他物品完成研究。選組裝機、按「連線」、再點研究室即可自動鋪線。</p><div class="thermal-diagram"><div>冷卻塔</div><div>換熱機</div><div>換熱機</div><div>熱源機組</div></div><p>燃料礦點位於平台左下方。熱源與換熱機、換熱機與冷卻塔都需要正交相鄰；過熱會自動降載。</p><h3>手勢與備份</h3><p>瀏覽時拖空地平移，拖設備搬移，輕點設備可選取；連線需先選設備並按「連線」，再點目的地，也可在連線模式拖曳到終點。只有連線模式顯示放大的金色出料口與藍色進料口。雙指拖曳平移畫面，捏合縮放。拖動設備時鏡頭固定。第二根手指加入會取消未完成的搬移或鋪線，所有手指離開後才能重新操作。選設備後可切換「單點建造」或「拉線建造」。拉線拖曳先預覽數量與成品需求，再按「建造 N 個」；輸送帶也會先預覽再確認。底部「拆除」可輕點選一個或拖曳框選多個，確認設備成品與回收物料後按「拆除 N 個」。紅色選區與虛線建築在確認前都不會改變工廠；「取消選區」可重新選擇，「瀏覽」退出模式。整批操作可一次撤銷。桌面保留滑鼠中鍵或 Alt 加拖曳平移；R 旋轉、Ctrl／⌘ Z 撤銷、Esc 取消、空白鍵暫停。</p><p>設備在未供電時仍可建造、搬移、旋轉與拆除；沒電會停止需要電力的生產，庫存和進度保留。可拆除最後一片太陽能板，補回電源後繼續運轉。輸送帶與倉庫不耗電。本機自動存檔，離線最多 8 小時。撤銷保留後續產出的物料；拆除收回的設備成品若已用掉，需補回成品才能撤銷。領取回收物料、還原布局、匯入或重開遊戲會開始新的撤銷紀錄。</p><button class="primary-button" id="start-game">回到工廠</button>`,'REPAIR THE FACTORY · VERSION 0.12.3');
  $('modal-content').dataset.kind='help';$('start-game').onclick=()=>{closeModal();try{localStorage.setItem('heatworks-welcomed','1');}catch{}};
 }
 $('help-button').onclick=()=>showHelp();
 function showSettings(){
- openModal('工廠設定與存檔',`<p>進度儲存在這個瀏覽器中。清除網站資料或更換裝置前，請先匯出備份。</p><p class="settings-note ${!storageOK?'storage-warning':''}" id="storage-status">${storageOK?'自動存檔已啟用，每 15 秒及重要操作後儲存。':'目前無法寫入本機儲存，請立即匯出備份。'}</p><div class="settings-actions"><button class="secondary-button" id="export-save">匯出存檔 JSON</button><button class="secondary-button" id="import-save">匯入存檔</button><button class="secondary-button" id="save-blueprint">儲存目前布局</button><button class="secondary-button" id="restore-blueprint" ${!state.blueprint?'disabled':''}>還原已儲存布局</button></div><p class="settings-note">布局保存設備、方向與配方，還原會按設備差額結算成品，設備中的物料進入回收庫，可在倉庫領回。背包、科技與訂單進度不會回溯。</p><label class="modal-controls"><input type="checkbox" id="motion-toggle" ${motion?'checked':''}>降低動畫效果</label><div class="settings-actions">${!state.campaign?'<button class="secondary-button" id="join-campaign">沿用工廠參加港區工程</button>':''}<button class="secondary-button danger" id="reset-game">重新開始 Demo</button></div><p class="settings-note">目前版本：0.12.2 · 十種設備、六項研究、十筆訂單、19 份製造配方。MVP 使用本機存檔，尚未加入雲端同步與音效。</p>`,'SETTINGS & BACKUP');
+ openModal('工廠設定與存檔',`<p>進度儲存在這個瀏覽器中。清除網站資料或更換裝置前，請先匯出備份。</p><p class="settings-note ${!storageOK?'storage-warning':''}" id="storage-status">${storageOK?'自動存檔已啟用，每 15 秒及重要操作後儲存。':'目前無法寫入本機儲存，請立即匯出備份。'}</p><div class="settings-actions"><button class="secondary-button" id="export-save">匯出存檔 JSON</button><button class="secondary-button" id="import-save">匯入存檔</button><button class="secondary-button" id="save-blueprint">儲存目前布局</button><button class="secondary-button" id="restore-blueprint" ${!state.blueprint?'disabled':''}>還原已儲存布局</button></div><p class="settings-note">布局保存設備、方向與配方，還原會按設備差額結算成品，設備中的物料進入回收庫，可在倉庫領回。背包、科技與訂單進度不會回溯。</p><label class="modal-controls"><input type="checkbox" id="motion-toggle" ${motion?'checked':''}>降低動畫效果</label><div class="settings-actions">${!state.campaign?'<button class="secondary-button" id="join-campaign">沿用工廠參加港區工程</button>':''}<button class="secondary-button danger" id="reset-game">重新開始 Demo</button></div><p class="settings-note">目前版本：0.12.3 · 十種設備、六項研究、十筆訂單、19 份製造配方。MVP 使用本機存檔，尚未加入雲端同步與音效。</p>`,'SETTINGS & BACKUP');
  $('modal-content').dataset.kind='settings';$('motion-toggle').checked=!motion;$('motion-toggle').onchange=e=>{motion=!e.target.checked;};const help=document.createElement('button');help.className='secondary-button';help.textContent='查看操作說明';help.onclick=()=>showHelp();$('modal-content').append(help);const benchmark=document.createElement('a');benchmark.href='./benchmark.html';benchmark.className='secondary-button benchmark-link';benchmark.textContent='開啟 500／1,000 物件壓力測試';$('modal-content').append(benchmark);
  $('export-save').onclick=exportSave;$('import-save').onclick=()=>$('import-file').click();
  $('save-blueprint').onclick=()=>{state.blueprint=state.buildings.map(({type,x,y,dir,recipe})=>({type,x,y,dir,...(recipe?{recipe}:{})}));persist();notify('目前布局已儲存');showSettings();};
@@ -246,6 +248,12 @@ function tileFromPoint(x,y){return{x:Math.floor((x-camera.x)/camera.zoom/TILE),y
 function localPoint(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
 function zoomAt(factor,x=width/2,y=height/2){const z=Math.max(.4,Math.min(2,camera.zoom*factor)),f=z/camera.zoom;camera.x=x-(x-camera.x)*f;camera.y=y-(y-camera.y)*f;camera.zoom=z;}
 $('zoom-in').onclick=()=>zoomAt(1.2);$('zoom-out').onclick=()=>zoomAt(1/1.2);$('zoom-fit').onclick=fitCamera;
+let markersEnabled=true;
+try{markersEnabled=localStorage.getItem('heatworks-map-markers')!=='off';}catch{}
+$('map-legend').onclick=()=>showLegend(openModal,markersEnabled,enabled=>{
+ markersEnabled=enabled;
+ try{localStorage.setItem('heatworks-map-markers',enabled?'on':'off');}catch{}
+});
 $('heat-toggle').onclick=()=>{heatView=!heatView;$('heat-toggle').setAttribute('aria-pressed',String(heatView));};
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=localPoint(e);zoomAt(Math.exp(-e.deltaY*.001),p.x,p.y);},{passive:false});
 function clickTile(tile,point=null){
@@ -354,7 +362,20 @@ document.addEventListener('keydown',e=>{
  if(document.activeElement===canvas){const delta={ArrowRight:[1,0],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowUp:[0,-1]}[e.key];if(delta){e.preventDefault();hover=hover||{x:0,y:0};hover={x:Math.max(0,Math.min(MAX_SIZE-1,hover.x+delta[0])),y:Math.max(0,Math.min(MAX_SIZE-1,hover.y+delta[1]))};$('tile-coord').textContent=`X ${hover.x+1} · Y ${hover.y+1}`;}if(e.key==='Enter'){e.preventDefault();clickTile(hover||{x:0,y:0});}}
 });
 
-function fieldPackets(){const packets=simulation.packets(state,motion);for(const b of state.buildings){if(b.type==='belt')continue;const store=b.type==='warehouse'?'inv':'out',entries=Object.entries(b[store]).filter(([,n])=>n>0);for(const[item,count]of entries.slice(0,store==='inv'?1:3)){const[dx,dy]=DIRECTIONS[b.dir];packets.push({item,count,ownerId:b.id,store,x:b.x+.5+dx*.34,y:b.y+.5+dy*.34});}}return packets;}
+function fieldPackets(){
+ const packets=simulation.packets(state,motion);
+ for(const b of state.buildings){
+   if(b.type==='belt')continue;
+   const store=b.type==='warehouse'?'inv':'out',entries=Object.entries(b[store]).filter(([,n])=>n>0);
+   // Keep the physical stock at the outlet separate from the recipe badge.
+   const [dx,dy]=DIRECTIONS[b.dir],visible=entries.slice(0,store==='inv'?1:3);
+   visible.forEach(([item,count],i)=>{
+     const offset=.34-i*.34;
+     packets.push({item,count,ownerId:b.id,store,dx,dy,mixed:visible.length>1,x:b.x+.5+dx*offset,y:b.y+.5+dy*offset});
+   });
+ }
+ return packets;
+}
 function pickField(point){let best=null,distance=Infinity;for(const packet of fieldPackets()){const x=camera.x+packet.x*TILE*camera.zoom,y=camera.y+packet.y*TILE*camera.zoom,d=Math.hypot(point.x-x,point.y-y);if(d<=Math.max(10,6*camera.zoom)&&d<distance){best=packet;distance=d;}}if(!best)return false;const r=collectFieldItem(state,best);if(r.error){notify(r.error);return true;}simulation.clear();renderBuildings();renderUI();persist();notify(`已收取 ${ITEMS[r.item]} ×${r.count}`);return true;}
 function draw(time){
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
@@ -370,7 +391,13 @@ function draw(time){
   ctx.fillStyle=locked?((x+y)%2?'#1b30230a':'#2437290d'):((x+y)%2?'#283b2c':'#2a3d2e');ctx.fillRect(px+1,py+1,TILE-2,TILE-2);
   ctx.strokeStyle=locked?'#7692670b':'#9ba98b12';ctx.lineWidth=.7;ctx.strokeRect(px+.5,py+.5,TILE-1,TILE-1);
   if(!locked){ctx.fillStyle='#94ae6918';ctx.fillRect(px+5,py+5,2,2);ctx.fillRect(px+TILE-7,py+TILE-7,2,2);}
-  if(oreAt(x,y)||coalAt(x,y)||copperAt(x,y)){ctx.globalAlpha=locked?.18:1;drawOre(ctx,px+3,py+3,TILE-6,coalAt(x,y),copperAt(x,y));ctx.globalAlpha=1;}
+  const resource=oreAt(x,y)?'ore':coalAt(x,y)?'coal':copperAt(x,y)?'copperOre':null;
+  if(resource){
+    const occupied=at(state,x,y);
+    ctx.globalAlpha=locked?.28:occupied?.48:1;
+    drawDeposit(ctx,resource,px,py,TILE,camera.zoom,markersEnabled&&!occupied&&!locked);
+    ctx.globalAlpha=1;
+  }
  }
  // Platform perimeter and worn yellow safety markings.
  ctx.strokeStyle='#a4ad7560';ctx.lineWidth=3;ctx.strokeRect(-2,-2,s*TILE+4,s*TILE+4);
@@ -384,10 +411,18 @@ function draw(time){
   if(camera.x+(b.x+1)*TILE*camera.zoom<0||camera.y+(b.y+1)*TILE*camera.zoom<0||camera.x+b.x*TILE*camera.zoom>width||camera.y+b.y*TILE*camera.zoom>height)continue;const x=b.x*TILE,y=b.y*TILE,active=b.status==='運轉中'||b.status==='運輸中'||b.rate>0;
   if(b.id===selected){ctx.fillStyle='#e6c68c19';ctx.fillRect(x,y,TILE,TILE);ctx.strokeStyle='#e7c387';ctx.lineWidth=2;ctx.strokeRect(x+2,y+2,TILE-4,TILE-4);}
   drawMachine(ctx,b.type,b.type==='belt'?x:x+4,b.type==='belt'?y:y+4,b.type==='belt'?TILE:TILE-8,b.dir,active,visualTime,b.heat,b.type==='belt'?beltInputs(state,b):null);
-  if(!['belt','solar','warehouse'].includes(b.type)){ctx.fillStyle=['出口堵塞','換熱能力不足','安全降載','缺少電力'].includes(b.status)?'#e3b071':active?'#b1cd8e':'#667e5c';ctx.beginPath();ctx.arc(x+TILE-10,y+10,2.4,0,Math.PI*2);ctx.fill();}
+  if(markersEnabled&&!connection)drawMachineMarkers(ctx,b,TILE,camera.zoom,heatView);
   if(heatView&&['reactor','exchanger','cooler'].includes(b.type)){ctx.fillStyle='#17281be8';ctx.fillRect(x+3,y+TILE-17,TILE-6,14);ctx.font='9px sans-serif';ctx.fillStyle=b.type==='reactor'?'#efc084':'#bed5b3';ctx.textAlign='center';ctx.fillText(b.type==='reactor'?`${fmt(b.heat)} / 160`:`${fmt(b.rate,1)} / s`,x+TILE/2,y+TILE-7);}
  }
- for(const packet of fieldPackets()){const x=packet.x*TILE,y=packet.y*TILE;if(camera.x+(x+8)*camera.zoom<0||camera.y+(y+8)*camera.zoom<0||camera.x+(x-8)*camera.zoom>width||camera.y+(y-8)*camera.zoom>height)continue;drawCargo(ctx,packet,TILE);if(packet.count>1){ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.fillStyle='#f1e8d0';ctx.fillText(packet.count>99?'99+':String(packet.count),x+6,y+5);}}
+ for(const packet of fieldPackets()){const x=packet.x*TILE,y=packet.y*TILE;if(camera.x+(x+8)*camera.zoom<0||camera.y+(y+8)*camera.zoom<0||camera.x+(x-8)*camera.zoom>width||camera.y+(y-8)*camera.zoom>height)continue;drawCargo(ctx,packet,TILE,camera.zoom);
+   if(packet.count>1&&!packet.mixed&&camera.zoom>=.58){
+     ctx.save();ctx.translate(x,y);ctx.scale(1/camera.zoom,1/camera.zoom);
+     ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+     const label=packet.count>99?'99+':String(packet.count),w=label.length*6+4;
+     ctx.translate(-(packet.dx||0)*11,-(packet.dy||0)*11);
+     ctx.fillStyle='#091718';ctx.fillRect(-w/2,-5.5,w,11);ctx.fillStyle='#ffefc4';ctx.fillText(label,0,0);
+     ctx.restore();
+   }}
  // Ports appear only after explicitly entering connection mode.
  if(connection)for(const b of state.buildings){
   if(b.id===connection.sourceId&&hasOutput(b))paintPort(b,'out',true);
@@ -495,7 +530,7 @@ async function settleOffline(seconds){
  const amount=Math.min(28800,Math.floor(seconds)),oldDelivery=total(state.delivery),oldParts=state.stats.shipped,oldResearch=state.stats.labResearch;busy=true;document.body.classList.add('busy');$('close-modal').disabled=true;
  if(amount>60){
   openModal('工廠正在交接班',`<p>正在計算離線 ${fmt(amount)} 秒的工廠運作，請稍候。</p>`,'OFFLINE PROGRESS');$('modal-content').dataset.kind='offline-busy';
-  try{state=await new Promise((resolve,reject)=>{const worker=new Worker('./offline-worker.js?v=0.12.2',{type:'module'});const timer=setTimeout(()=>{worker.terminate();reject(new Error('timeout'));},15000);worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();data.error?reject(new Error(data.error)):resolve(data.state);};worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(new Error('worker'));};worker.postMessage({state,seconds:amount});});}
+  try{state=await new Promise((resolve,reject)=>{const worker=new Worker('./offline-worker.js?v=0.12.3',{type:'module'});const timer=setTimeout(()=>{worker.terminate();reject(new Error('timeout'));},15000);worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();data.error?reject(new Error(data.error)):resolve(data.state);};worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(new Error('worker'));};worker.postMessage({state,seconds:amount});});}
   catch{advance(state,amount);}
  }else advance(state,amount);
  busy=false;document.body.classList.remove('busy');$('close-modal').disabled=false;simulation.reset();state.savedAt=Date.now();renderUI();await persist();

@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#13221f"><meta name="description" content="在口袋裡打造你的自動化工廠。規劃產線、調配熱能，讓小島重新亮起。">
 <title>口袋熱能工廠 · Pocket Heatworks</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg"><link rel="stylesheet" href="./style.css?v=0.12.2">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg"><link rel="stylesheet" href="./style.css?v=0.12.3">
 </head>
 <body>
 <div class="game-shell">
 <header class="topbar">
-<a class="brand" href="./" aria-label="口袋熱能工廠首頁"><span data-icon="core"></span><strong>口袋熱能工廠</strong><small>0.12.2</small></a>
+<a class="brand" href="./" aria-label="口袋熱能工廠首頁"><span data-icon="core"></span><strong>口袋熱能工廠</strong><small>0.12.3</small></a>
 <div class="resource-bar" aria-label="工廠資源">
 <button class="resource inventory-resource" id="inventory-button" aria-label="開啟背包"><span class="resource-label">背包</span><strong id="bag-total">0<span> 件</span></strong></button>
 <div class="resource"><span class="resource-label">研究資料</span><strong id="research">0<span> 份</span></strong></div>
@@ -30,7 +30,7 @@
 <main class="main-panel" aria-label="工廠建造平台"><section class="factory"><div class="canvas-wrap" id="canvas-wrap">
 <canvas id="factory-canvas" tabindex="0" role="application" aria-label="工廠格子地圖。拖空地平移，拖設備搬移，雙指縮放。方向鍵移動選取格，Enter 建造或選取，R 旋轉，Esc 取消。"></canvas>
 <div class="map-header"><button class="order-chip" id="order-chip" aria-label="查看當前訂單"><span data-icon="package"></span><span id="order-chip-label">教學 0 / 6</span></button><button class="location-chip" id="region-button" aria-label="平台擴建與研究"><span data-icon="map"></span><span id="map-size">8 × 8</span></button></div>
-<section class="tutorial-guide" id="tutorial-guide" aria-label="基本操作教學" hidden><div role="status" aria-live="polite"><strong id="tutorial-title">教學 1 / 6 · 恢復基本供電</strong><p id="tutorial-hint">先建造太陽能板，讓設備開始運作。</p></div><button id="tutorial-action">選太陽能板</button></section><div class="map-controls"><button id="heat-toggle" class="map-control" aria-pressed="false"><span data-icon="heat"></span>熱量圖</button><div class="zoom-controls"><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-fit" aria-label="置中平台"><span data-icon="focus"></span></button><button id="zoom-in" aria-label="放大">＋</button></div></div>
+<section class="tutorial-guide" id="tutorial-guide" aria-label="基本操作教學" hidden><div role="status" aria-live="polite"><strong id="tutorial-title">教學 1 / 6 · 恢復基本供電</strong><p id="tutorial-hint">先建造太陽能板，讓設備開始運作。</p></div><button id="tutorial-action">選太陽能板</button></section><div class="map-controls"><button id="map-legend" class="map-control" aria-haspopup="dialog"><span data-icon="grid"></span>圖例</button><button id="heat-toggle" class="map-control" aria-pressed="false"><span data-icon="heat"></span>熱量圖</button><div class="zoom-controls"><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-fit" aria-label="置中平台"><span data-icon="focus"></span></button><button id="zoom-in" aria-label="放大">＋</button></div></div>
 <div class="map-bottomline"><span><span id="simulation-label">運行中</span> · <span id="map-clock">00:00</span></span><span id="tile-coord">GRID 08 × 08</span></div><div id="build-hint" class="build-hint" hidden></div>
 </div></section></main>
 <aside class="right-panel" id="details-panel" aria-label="工廠資訊">
@@ -49,5 +49,5 @@
 </footer></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div><div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
 <dialog id="modal"><div class="modal-header"><div><span class="eyebrow" id="modal-eyebrow">POCKET HEATWORKS</span><h2 id="modal-title"></h2></div><button id="close-modal" class="icon-button" aria-label="關閉視窗"><span data-icon="close"></span></button></div><div id="modal-content"></div></dialog>
-<input type="file" id="import-file" accept=".json,application/json" hidden><script type="module" src="./app.js?v=0.12.2"></script>
+<input type="file" id="import-file" accept=".json,application/json" hidden><script type="module" src="./app.js?v=0.12.3"></script>
 </body></html>

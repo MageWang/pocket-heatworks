@@ -60,3 +60,13 @@
 #factory-canvas.dragging-device ~ :is(.tutorial-guide,.map-header,.map-controls,.map-bottomline){visibility:hidden}
 #factory-canvas.dragging-device ~ .build-hint{top:auto;bottom:6px;left:50%;right:auto;transform:translateX(-50%)}
 #factory-canvas.dragging-device ~ .build-hint.above-drop{top:6px;bottom:auto}
+.legend-guide{font-size:14px;line-height:1.7;color:#d2dfc7}
+.legend-toggle,.legend-products>div,.legend-status>div{display:flex;align-items:center;gap:7px}
+.legend-toggle{min-height:44px;cursor:pointer;font-size:14px;color:#fff2c6}
+.legend-toggle input{width:18px;height:18px;accent-color:#b0db96}
+.legend-products,.legend-status{display:grid;gap:6px 8px;font-size:14px;margin:10px 0 18px}
+.legend-products{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
+.legend-status{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+.legend-products canvas,.legend-status canvas{width:26px;height:26px;flex:none}
+.legend-products canvas{background:#0c2023;border-radius:5px}
+@media(max-width:360px){.map-controls{gap:4px}.map-control{padding-inline:7px}#map-legend span{display:none}}
