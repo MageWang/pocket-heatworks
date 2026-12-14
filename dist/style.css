@@ -48,4 +48,15 @@
 
 #port-route{font-size:14px;line-height:1.7}#port-route summary{cursor:pointer;min-height:44px;align-content:center}#port-stages{margin:6px 0 10px;padding-left:2em;color:var(--muted)}#port-stages [aria-current=step]{color:var(--text);font-weight:600}#port-route[hidden]{display:none}
 
-#factory-canvas:not(.building-mode){cursor:grab}#factory-canvas:not(.building-mode):active{cursor:grabbing}.editor-dock[data-mode=move]{border-color:#83c6bf}.move-controls b{color:#abe4da}.move-controls button{min-height:48px}button[data-context=move]{border-color:#79aaa5}
+#factory-canvas:not(.building-mode){cursor:grab}#factory-canvas:not(.building-mode):active{cursor:grabbing}
+.tutorial-guide{pointer-events:none}
+.tutorial-guide button{pointer-events:auto}
+.tutorial-guide.below-goal{top:auto;bottom:84px}
+.tutorial-guide.below-goal ~ .build-hint{bottom:auto;top:64px}
+@media(max-height:620px){
+ .tutorial-guide{padding-block:4px}
+ .tutorial-guide p{font-size:12px;line-height:1.3;margin-top:0}
+}
+#factory-canvas.dragging-device ~ :is(.tutorial-guide,.map-header,.map-controls,.map-bottomline){visibility:hidden}
+#factory-canvas.dragging-device ~ .build-hint{top:auto;bottom:6px;left:50%;right:auto;transform:translateX(-50%)}
+#factory-canvas.dragging-device ~ .build-hint.above-drop{top:6px;bottom:auto}
