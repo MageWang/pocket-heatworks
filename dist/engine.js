@@ -1,5 +1,5 @@
-import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.12.4';
-import {currentContract,newContractState,record,gridLoad,finishSecond,validateContract} from './campaign.js?v=0.12.4';
+import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.12.5';
+import {currentContract,newContractState,record,gridLoad,finishSecond,validateContract} from './campaign.js?v=0.12.5';
 export {ITEMS,RECIPES,kitItem,recipeById};
 export const VERSION = 2;
 export const MAX_SIZE=32,MAX_DEVICES=1024;

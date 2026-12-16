@@ -1,7 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {product,productName,machineSignal,RESOURCES} from '../dist/map-markers.js';
+import {product,productName,machineSignal,stockPackets,RESOURCES} from '../dist/map-markers.js';
+import {collectFieldItem} from '../dist/crafting.js';
 import {makeBuilding,RECIPES,ITEMS,freshState,tick} from '../dist/engine.js';
+
+test('a blocked wire assembler has one collectible badge and no extra outlet token',()=>{
+  const s=freshState(),b=makeBuilding('assembler',5,4,1,13);
+  Object.assign(b,{recipe:'wire',status:'出口堵塞',inv:{copperPlate:10},out:{wire:10}});
+  s.buildings.push(b);
+  for(const size of [19.6,24,38.5,56,112]){
+    const packets=stockPackets(b,size,true);
+    assert.equal(packets.length,1);
+    assert.ok(packets[0].badge.width+1<size/2);
+    assert.equal(packets[0].count,10);
+    assert.equal(packets[0].item,'wire');
+  }
+  const [badge]=stockPackets(b,38.5,true);
+  assert.deepEqual(collectFieldItem(s,badge),{item:'wire',count:10});
+  assert.equal(b.inv.copperPlate,10);
+  assert.equal(product(b),'wire');
+  assert.deepEqual(stockPackets(b,38.5,true),[]);
+  assert.ok(collectFieldItem(s,badge).error);
+});
+
+test('disabling badges or changing recipe keeps real stock accessible exactly once',()=>{
+  const b=makeBuilding('assembler',5,4,1,13);
+  b.recipe='wire';b.out={gear:1,wire:2};
+  for(const enabled of [true,false]){
+    const packets=stockPackets(b,38.5,enabled);
+    assert.equal(packets.length,2);
+    assert.equal(!!packets.find(p=>p.item==='wire').badge,enabled);
+    assert.ok(!packets.find(p=>p.item==='gear').badge);
+  }
+  b.recipe='frame';
+  assert.ok(stockPackets(b,38.5,true).every(p=>!p.badge));
+});
 
 test('blocked belts show the queued goods without a round machine status badge',()=>{
   for(const status of ['出口堵塞','運輸中','等待物料']){

@@ -1,5 +1,5 @@
-import {machineRecipe,ITEMS} from './engine.js?v=0.12.4';
-import {paintItem,itemCanvas} from './art.js?v=0.12.4';
+import {machineRecipe,ITEMS,DIRECTIONS} from './engine.js?v=0.12.5';
+import {paintItem,itemCanvas} from './art.js?v=0.12.5';
 
 export const RESOURCES={
   ore:['鐵礦','#9bdbff'],copperOre:['銅礦','#ffab6e'],coal:['燃料','#d9c6ff']
@@ -67,16 +67,48 @@ export function drawDeposit(c,item,x,y,tile,zoom,showName){
   c.restore();
 }
 
+function badgeLayout(size){
+  const icon=Math.min(27,size*.41);
+  const font=Math.min(13,Math.max(8,Math.floor(size*.28)));
+  const width=Math.min(size*.47-1,Math.max(icon,font*1.5));
+  return {icon,font,width,height:Math.min(size-2,icon+font+1)};
+}
+
+// A product badge doubles as the pickup target for finished stock. Keep
+// other recipes' leftovers and unmarked machines individually collectible.
+export function stockPackets(b,size,markers,arriving){
+  const store=b.type==='warehouse'?'inv':'out';
+  const entries=Object.entries(b[store]);
+  if(store==='inv'&&arriving)for(const entry of entries)entry[1]-=arriving.get(b.id+':'+entry[0])||0;
+  const item=markers&&store==='out'?product(b):null;
+  const packets=[];
+  if(item&&b.out[item]>0){
+    const badge=badgeLayout(size);
+    packets.push({item,count:b.out[item],ownerId:b.id,store,badge,x:b.x,y:b.y});
+  }
+  const [dx,dy]=DIRECTIONS[b.dir],visible=entries.filter(([key,n])=>n>0&&key!==item).slice(0,store==='inv'?1:3);
+  visible.forEach(([key,count],i)=>{
+    const offset=.34-i*.34;
+    packets.push({item:key,count,ownerId:b.id,store,dx,dy,mixed:visible.length>1,x:b.x+.5+dx*offset,y:b.y+.5+dy*offset});
+  });
+  return packets;
+}
+
 export function drawMachineMarkers(c,b,tile,zoom,heatView){
   const signal=machineSignal(b);
   if(!signal)return;
   const item=product(b),size=tile*zoom;
-  const badge=Math.min(27,Math.max(10,size*.43)),lamp=Math.min(19,Math.max(8,size*.34));
+  const lamp=Math.min(19,Math.max(8,size*.34));
   c.save();c.translate(b.x*tile,b.y*tile);c.scale(1/zoom,1/zoom);
   if(item){
+    const {icon,font,width,height}=badgeLayout(size),count=b.out?.[item]||0;
     c.fillStyle='#0c2023';c.strokeStyle=RESOURCES[item]?.[1]||'#98b6ac';c.lineWidth=1;
-    c.beginPath();c.roundRect(1,1,badge,badge,4);c.fill();c.stroke();
-    paintItem(c,item,1,1,badge);
+    c.beginPath();c.roundRect(1,1,width,count?height:icon,4);c.fill();c.stroke();
+    paintItem(c,item,1+(width-icon)/2,1,icon);
+    if(count){
+      c.font='bold '+font+'px sans-serif';c.fillStyle='#fff0bc';c.textAlign='center';c.textBaseline='middle';
+      c.fillText(String(count),1+width/2,height-font/2,width-1);
+    }
     if(size>=57&&!(heatView&&utilities[b.type])&&b.dir!==1){
       const label=RESOURCES[item]?.[0]||productName(item);
       const font=Math.min(14,size*.2),space=utilities[b.type]&&b.type!=='reactor'?size:size*.72;
@@ -92,7 +124,7 @@ export function drawMachineMarkers(c,b,tile,zoom,heatView){
 
 export function showLegend(openModal,enabled,onChange){
   openModal('地圖圖例',
-    '<p class="legend-guide">左上角顯示產物，右上角顯示運轉狀態，右下角箭頭指向出料方向。點設備看詳細原因，點實物可收取。暫停時保留最後的狀態。</p>'+
+    '<p class="legend-guide">左上角顯示產物，有數字時點圖示即可收取庫存。右上角顯示運轉狀態，右下角箭頭指向出料方向。點設備看詳細原因，點輸送帶上的物品可收取。暫停時保留最後的狀態。</p>'+
     '<label class="legend-toggle"><input type="checkbox" id="markers-enabled">顯示礦點名稱、設備產物與狀態</label>'+
     '<h3>設備狀態</h3><div class="legend-status"></div>'+
     '<h3>礦點與產物</h3><div class="legend-products"></div>','MAP LEGEND');
