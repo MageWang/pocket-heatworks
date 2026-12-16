@@ -1,3 +1,93 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>口袋熱能工廠 · 壓力測試</title><style>
-*{box-sizing:border-box}body{margin:0;background:#14271f;color:#e5eadb;font:16px "Segoe UI","Microsoft JhengHei",sans-serif;height:100dvh;display:grid;grid-template-rows:auto 1fr auto}header,footer{padding:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#1c3328}h1{font-size:18px;margin:0}a{color:#e9ce95}button,select{font:inherit;min-height:44px;padding:8px 12px;background:#334a36;color:#ece8d1;border:1px solid #718062;border-radius:6px}button[aria-pressed=true]{border-color:#edce95}main{position:relative;min-height:0;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}.metrics{position:absolute;top:12px;left:12px;padding:10px 14px;border:1px solid #718062;border-radius:6px;background:#14271fee;line-height:1.8;font-size:14px;pointer-events:none}footer{font-size:14px;line-height:1.6}#run{margin-left:auto}
-</style></head><body><header><a href="./">回到工廠</a><h1>大量物件測試</h1><label>規模 <select id="count"><option value="500">500 個物件</option><option value="1000" selected>1,000 個物件</option></select></label><button id="fit">置中</button><button id="zoom-in" aria-label="放大">＋</button><button id="zoom-out" aria-label="縮小">−</button><button id="run">暫停</button></header><main><canvas id="world" aria-label="測試場景，可拖曳平移與按鈕縮放"></canvas><div class="metrics" role="status"><div id="fps">繪圖 FPS：量測中</div><div id="simulation">模擬時間：量測中</div><div id="objects"></div><div id="inventory"></div></div></main><footer>使用相同物流引擎，倉庫與輸送帶持續循環運送零件，每秒模擬 10 次。FPS 是此裝置的即時結果；手機 30 FPS 為目標，尚未實機驗證。此頁不讀寫遊戲存檔。</footer><script type="module" src="./benchmark.js?v=0.12.6"></script></body></html>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>口袋熱能工廠 · 物件倍增測試</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#101f1c;color:#ecf2e6;font:16px "Segoe UI","Microsoft JhengHei",sans-serif;--muted:#b4c8bb;--gold:#ffda96;--green:#97edb9}
+body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto auto minmax(200px,1fr) auto;font-variant-numeric:tabular-nums}
+header,.scale,.buttons,.controls,.caption,.dialog-head{display:flex;align-items:center;gap:8px}
+header,section,footer{padding:10px max(12px,calc((100% - 880px)/2));background:#1a322a}
+header{justify-content:space-between;border-bottom:1px solid #365249;padding-top:max(8px,env(safe-area-inset-top))}
+h1,h2{font-size:18px;margin:0}
+a{color:var(--gold);font-size:14px;text-decoration:none;padding:12px 0}
+button{min-height:44px;padding:7px 13px;background:#29483b;color:inherit;border:1px solid #567563;border-radius:9px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.48;cursor:default}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold)}
+.scale{justify-content:space-between}
+.scale strong{font-size:clamp(24px,6vw,34px);letter-spacing:-.04em;margin-right:6px}
+#inventory,.muted,small{font-size:14px;color:var(--muted);line-height:1.55}
+#double,#half{font-size:19px;min-width:58px}
+#double{background:var(--gold);color:#222e21;border-color:var(--gold)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px}
+.metrics>div+div{border-left:1px solid #42594e;padding-left:12px}
+.metrics b{display:block;font-size:23px;line-height:1.15}
+#fps{color:var(--green)}#fps.low,#ups.low{color:#ffab93}
+main{position:relative;min-height:0;overflow:hidden;background:#10221d}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.controls{position:absolute;right:10px;bottom:10px;gap:4px}
+.controls button{background:#10251ef5;min-width:44px;padding:6px 10px}
+#zoom-in,#zoom-out{font-size:21px}
+.caption{justify-content:space-between;min-height:24px;line-height:1.4;font-size:14px}
+#phase{white-space:nowrap;color:var(--gold)}
+progress{display:block;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;accent-color:var(--green);margin:8px 0 12px}
+progress::-webkit-progress-bar{background:#354f44}
+progress::-webkit-progress-value{background:var(--green)}
+footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#auto{flex:1;background:var(--green);color:#11291d;border-color:transparent}
+#auto[aria-pressed=true]{background:#ffc09d}
+dialog{color:inherit;background:#19332a;border:1px solid #637b6b;border-radius:14px;padding:16px;width:min(94vw,510px);max-height:90dvh;overflow:auto}
+dialog::backdrop{background:#041410bf}
+.dialog-head{justify-content:space-between}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{padding:9px 3px;text-align:right;border-bottom:1px solid #3a5549}
+th:first-child,td:first-child{text-align:left}th{color:var(--muted)}
+tr.pass td:first-child{color:var(--green)}tr.fail td:first-child{color:#ffab93}
+#summary{color:var(--gold);font-size:15px}
+@media(max-width:360px){button{padding-inline:9px}#double,#half{min-width:46px}.metrics>div+div{padding-left:7px}h1{font-size:16px}}
+@media(orientation:landscape) and (max-height:530px){
+body{grid-template-columns:310px 1fr;grid-template-rows:auto 1fr auto}
+main{grid-column:2;grid-row:1/4}header,section,footer{grid-column:1;padding:6px 10px}
+h1{font-size:16px}.metrics{margin-top:6px}.metrics b{font-size:20px}.scale strong{font-size:24px}
+#double,#half{min-width:46px}.buttons{gap:5px}button{padding-inline:9px}
+}
+</style>
+</head>
+<body>
+<header><a href="./">‹ 回工廠</a><h1>物件倍增測試</h1><button id="run" aria-pressed="false">暫停</button></header>
+<section aria-label="即時效能">
+ <div class="scale">
+  <div><strong id="objects">500</strong>個物件<div id="inventory">倉庫與輸送帶</div></div>
+  <div class="buttons"><button id="half" aria-label="物件數減半">÷2</button><button id="double" aria-label="物件數加倍">×2</button></div>
+ </div>
+ <div class="metrics">
+  <div><b id="fps">—</b><small>畫面 FPS</small></div>
+  <div><b id="ups">—</b><small>模擬步／秒</small></div>
+  <div><b id="simulation">—</b><small>毫秒／步</small></div>
+ </div>
+</section>
+<main>
+ <canvas id="world" aria-label="物流測試場景，可拖曳平移"></canvas>
+ <div class="controls"><button id="fit">置中</button><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-in" aria-label="放大">＋</button></div>
+</main>
+<footer>
+ <div class="caption"><span id="status" role="status">自動測試從 500 個開始，每級 6 秒</span><span id="phase"></span></div>
+ <progress id="progress" value="0" max="6000" aria-label="本級測試進度"></progress>
+ <div class="buttons"><button id="auto" aria-pressed="false">自動倍增</button><button id="report">結果與說明</button><button id="reset">重設</button></div>
+</footer>
+<dialog id="results" aria-labelledby="title">
+ <div class="dialog-head"><h2 id="title">倍增測試結果</h2><button id="close">關閉</button></div>
+ <p id="summary">按「自動倍增」比較各級效能。</p>
+ <table><thead><tr><th>物件數</th><th>FPS</th><th>步／秒</th><th>毫秒／步</th></tr></thead><tbody id="history"></tbody></table>
+ <div class="muted">
+ <p>每區有 500 個倉庫與輸送帶，另有 200 件齒輪循環運送。每區獨立使用遊戲物流引擎，畫面外的區域也會模擬。此頁不讀寫工廠存檔。</p>
+ <p>自動倍增會重設視角，每級暖機 1 秒，再取 5 秒平均。畫面達 30 FPS、模擬達每秒 9.5 步且每步平均少於 100 毫秒即通過。未達標或達 64,000 個物件時停止。可手動加倍或減半。</p>
+ <p>每步耗時包含物流與動畫路徑計算，繪圖另計。測試目標為每秒 10 步，正式遊戲的速度和機器組合不同。結果只代表這台裝置此次的物流測試。</p>
+ </div>
+</dialog>
+<script type="module" src="./benchmark.js?v=0.12.7"></script>
+</body></html>
