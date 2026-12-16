@@ -2,10 +2,57 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {freshState,makeBuilding,tick} from '../dist/engine.js';
 import {SimulationView,beltInputs} from '../dist/simulation-view.js';
+import {cargoBounds} from '../dist/art.js';
 import {createStressState,stressInventory} from '../dist/stress.js';
 const empty=()=>{const s=freshState({scenario:'legacy'});s.buildings=[];return s;};
 const add=(s,type,x,y,dir=0)=>{const b=makeBuilding(type,x,y,dir,s.nextId++);s.buildings.push(b);return b;};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
+
+test('paired cargo stays spaced and disappears one unit at a time at each machine edge',()=>{
+ for(const [type,item] of [['furnace','ore'],['assembler','plate'],['lab','part'],['warehouse','gear']]){
+  for(const [dir,[dx,dy]] of [[1,0],[0,1],[-1,0],[0,-1]].entries()){
+   const s=empty(),belt=add(s,'belt',3,3,dir),machine=add(s,type,3+dx,3+dy,dir);
+   belt.inv[item]=2;
+   const view=new SimulationView();
+   view.advance(1,{},moves=>tick(s,moves));
+   for(const [delta,visible] of [[0,2],[.45,1],[.48,0]]){
+    view.advance(delta,{},moves=>tick(s,moves));
+    const packets=view.packets(s);
+    assert.equal(packets.length,2);
+    close((packets[0].x-packets[1].x)*dx+(packets[0].y-packets[1].y)*dy,.5);
+    assert.ok(packets.every(p=>p.item===item&&p.ownerId===machine.id));
+    for(const z of [.35,.7,1,2]){
+     const boxes=packets.map(p=>cargoBounds(p,56,z)).filter(Boolean);
+     assert.equal(boxes.length,visible);
+     assert.ok(boxes.every(b=>b.left>=168&&b.top>=168&&b.right<=224&&b.bottom<=224));
+    }
+   }
+   assert.equal(machine.inv[item],2);
+   assert.deepEqual(view.packets(s,false),[]);
+  }
+ }
+});
+
+test('a side feed uses the incoming lane and leaves no icon on the assembler',()=>{
+ const s=empty(),belt=add(s,'belt',3,2,1),a=add(s,'assembler',3,3);
+ a.recipe='circuit';belt.inv.wire=2;
+ const view=new SimulationView();view.advance(1.5,{},moves=>tick(s,moves));
+ const packets=view.packets(s);
+ assert.equal(a.inv.wire,2);
+ assert.ok(packets.every(p=>p.x===3.5&&p.item==='wire'));
+ assert.equal(cargoBounds(packets[0],56),null);
+ assert.ok(cargoBounds(packets[1],56).bottom<=168);
+});
+
+test('machine output emerges at the belt edge without drawing through the machine',()=>{
+ const s=empty(),machine=add(s,'furnace',1,3),belt=add(s,'belt',2,3);
+ machine.out.plate=2;
+ const view=new SimulationView();view.advance(1.05,{},moves=>tick(s,moves));
+ const early=view.packets(s).map(p=>cargoBounds(p,56));
+ assert.equal(early[1],null);assert.equal(early[0].left,112);
+ view.advance(.9,{},moves=>tick(s,moves));
+ assert.ok(view.packets(s).every(p=>p.ownerId===belt.id&&cargoBounds(p,56).left>=112));
+});
 
 test('pause freezes simulation, animation time and the exact in-flight position, then resumes without jumping',()=>{
  const s=empty(),source=add(s,'belt',0,0);add(s,'belt',1,0);source.inv.ore=1;

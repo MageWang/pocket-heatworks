@@ -1,4 +1,4 @@
-import {EQUIPMENT_NAMES} from './catalog.js?v=0.12.3';
+import {EQUIPMENT_NAMES} from './catalog.js?v=0.12.4';
 export const PATHS={
  search:'m21 21-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
  star:'m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z',
@@ -151,9 +151,24 @@ export function paintItem(c,item,x,y,size){
  if(typeof document==='undefined')drawItem(c,item,x,y,size);
  else c.drawImage(itemSprite(item),x,y,size,size);
 }
-export function drawCargo(c,packet,tile,zoom=1){
- const x=packet.x*tile,y=packet.y*tile;
+// Use the same visible portion for painting and picking at a belt entrance or exit.
+export function cargoBounds(packet,tile,zoom=1){
  const size=Math.min(tile*.42,Math.max(17,14/zoom));
- paintItem(c,packet.item,x-size/2,y-size/2,size);
+ const x=packet.x*tile-size/2,y=packet.y*tile-size/2,cell=packet.beltCell;
+ if(!cell)return {x,y,size};
+ const left=Math.max(x,cell.x*tile),top=Math.max(y,cell.y*tile);
+ const right=Math.min(x+size,(cell.x+1)*tile),bottom=Math.min(y+size,(cell.y+1)*tile);
+ if(right<=left||bottom<=top)return null;
+ return {x,y,size,left,top,right,bottom};
+}
+export function drawCargo(c,packet,tile,zoom=1){
+ const box=cargoBounds(packet,tile,zoom);
+ if(!box)return;
+ const {x,y,size,left,top,right,bottom}=box;
+ if(packet.beltCell){
+   c.save();c.beginPath();c.rect(left,top,right-left,bottom-top);c.clip();
+ }
+ paintItem(c,packet.item,x,y,size);
+ if(packet.beltCell)c.restore();
 }
 export function iconCanvas(type,size=48){const canvas=document.createElement('canvas');canvas.width=size*2;canvas.height=size*2;const c=canvas.getContext('2d');c.scale(2,2);drawMachine(c,type,0,0,size,0,true,0);return canvas;}

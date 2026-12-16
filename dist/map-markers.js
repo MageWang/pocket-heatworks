@@ -1,5 +1,5 @@
-import {machineRecipe,ITEMS} from './engine.js?v=0.12.3';
-import {paintItem,itemCanvas} from './art.js?v=0.12.3';
+import {machineRecipe,ITEMS} from './engine.js?v=0.12.4';
+import {paintItem,itemCanvas} from './art.js?v=0.12.4';
 
 export const RESOURCES={
   ore:['鐵礦','#9bdbff'],copperOre:['銅礦','#ffab6e'],coal:['燃料','#d9c6ff']
@@ -23,8 +23,8 @@ const signals={
   thermal:['熱能系統異常','#ff9567']
 };
 export function machineSignal(b){
-  if(b.status==='出口堵塞')return 'blocked';
   if(b.type==='belt')return null;
+  if(b.status==='出口堵塞')return 'blocked';
   if(b.status==='缺少電力'||b.status==='供電不足')return 'power';
   if(b.stopped||['安全降載','換熱能力不足','需要相鄰熱源與冷卻塔'].includes(b.status))return 'thermal';
   if(b.status==='等待燃料'||b.status?.startsWith('缺少'))return 'missing';

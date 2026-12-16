@@ -1,4 +1,4 @@
-import {acceptsDirection,DEFS,DIRECTIONS,ITEMS,at,place,remove,oreAt,coalAt,copperAt,total,validateState,machineRecipe,kitItem,MAX_DEVICES} from './engine.js?v=0.12.3';
+import {acceptsDirection,DEFS,DIRECTIONS,ITEMS,at,place,remove,oreAt,coalAt,copperAt,total,validateState,machineRecipe,kitItem,MAX_DEVICES} from './engine.js?v=0.12.4';
 
 export const inputItem = type => ({furnace:'ore',assembler:'plate',lab:'part',reactor:'coal'})[type] || null;
 export const hasOutput = b => ['miner','belt','warehouse','furnace','assembler','lab'].includes(b.type);

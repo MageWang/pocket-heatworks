@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import {product,productName,machineSignal,RESOURCES} from '../dist/map-markers.js';
 import {makeBuilding,RECIPES,ITEMS,freshState,tick} from '../dist/engine.js';
 
+test('blocked belts show the queued goods without a round machine status badge',()=>{
+  for(const status of ['出口堵塞','運輸中','等待物料']){
+    assert.equal(machineSignal({type:'belt',status}),null);
+  }
+  assert.equal(machineSignal({type:'assembler',status:'出口堵塞'}),'blocked');
+});
+
 test('the miner badge follows the deposit even with an empty buffer',()=>{
   const miner=makeBuilding('miner',1,2);
   for(const [x,y,item] of [[1,2,'ore'],[6,5,'copperOre'],[1,6,'coal']]){

@@ -1,4 +1,4 @@
-import {at,DIRECTIONS} from './engine.js?v=0.12.3';
+import {at,DIRECTIONS} from './engine.js?v=0.12.4';
 
 const itemKey=(id,item)=>id+':'+item;
 const centre=b=>({x:b.x+.5,y:b.y+.5});
@@ -57,13 +57,19 @@ export class SimulationView {
   this.transfers=transfers;this.paths=[];
   if(!state?.buildings){this.state=null;return;}
   const map=new Map(state.buildings.map(b=>[b.id,b])),incoming=new Map(),outgoing=new Map(),before=new Map(),arrivals=new Map(),nextQueues=new Map(),geometry=this.geometry(state);
-  for(const t of transfers){const from=itemKey(t.fromId,t.item),to=itemKey(t.toId,t.item);outgoing.set(from,(outgoing.get(from)||0)+t.count);incoming.set(to,(incoming.get(to)||0)+t.count);}
+  const departures=new Map();
+  for(const t of transfers){
+    const from=itemKey(t.fromId,t.item),to=itemKey(t.toId,t.item);
+    outgoing.set(from,(outgoing.get(from)||0)+t.count);
+    incoming.set(to,(incoming.get(to)||0)+t.count);
+    departures.set(t.fromId,(departures.get(t.fromId)||0)+t.count);
+  }
   for(const b of state.buildings){if(b.type!=='belt')continue;
    const needed=new Map(Object.entries(b.inv).map(([item,n])=>[item,n-(incoming.get(itemKey(b.id,item))||0)+(outgoing.get(itemKey(b.id,item))||0)])),order=[];
    // Keep the previous queue order, including mixed cargo, across step boundaries.
    for(const item of this.queues.get(b.id)||[])if(needed.get(item)>0){order.push(item);needed.set(item,needed.get(item)-1);}
    for(const[item,n]of needed)for(let i=0;i<n;i++)order.push(item);
-   before.set(b.id,order.map((item,slot)=>({item,from:queuePoint(b,slot,geometry.inputs.get(b.id)),dir:b.dir,source:b,leaving:false})));
+   before.set(b.id,order.map((item,slot)=>({item,slot,from:queuePoint(b,slot,geometry.inputs.get(b.id)),dir:b.dir,source:b,leaving:false})));
   }
   for(const t of transfers){
    const source=map.get(t.fromId),dest=map.get(t.toId);
@@ -71,22 +77,37 @@ export class SimulationView {
     const unit=source?.type==='belt'?before.get(source.id).find(u=>u.item===t.item&&!u.leaving):{item:t.item,from:source?queuePoint(source,i):{x:t.fromX+.5,y:t.fromY+.5},dir:source?.dir||0};
     if(!unit)continue;unit.leaving=true;
     if(dest?.type==='belt'){if(!arrivals.has(dest.id))arrivals.set(dest.id,[]);arrivals.get(dest.id).push(unit);}
-    else this.paths.push({item:unit.item,ownerId:dest?.id??null,store:dest?'inv':'delivery',points:route(unit,dest,dest?centre(dest):{x:t.toX+.5,y:t.toY+.5})});
+    else{
+      // Continue a pair along the incoming lane, even when the receiver faces
+      // another way. The machine hides each unit as it passes the inlet.
+      const belt=source?.type==='belt'?source:null;
+      const pair=belt&&departures.get(belt.id)===2;
+      const target=pair?queuePoint({x:t.toX,y:t.toY,dir:belt.dir},unit.slot):{x:t.toX+.5,y:t.toY+.5};
+      this.paths.push({item:unit.item,ownerId:dest?.id??null,store:dest?'inv':'delivery',points:route(unit,dest,target),
+        beltCell:belt&&{x:belt.x,y:belt.y},enteringWarehouse:dest?.type==='warehouse'});
+    }
    }
   }
   for(const b of state.buildings){if(b.type!=='belt')continue;
    const held=before.get(b.id).filter(u=>!u.leaving),queue=[...held,...(arrivals.get(b.id)||[])];nextQueues.set(b.id,queue.map(u=>u.item));
-   queue.forEach((unit,slot)=>{const target=queuePoint(b,slot,geometry.inputs.get(b.id)),waiting=slot===0&&held.includes(unit)&&geometry.ends.get(b.id)===b.id;this.paths.push({item:unit.item,ownerId:b.id,store:'inv',points:unit.leaving?route(unit,b,target):shiftWithinBelt(unit.from,target,b),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
+   queue.forEach((unit,slot)=>{
+     const target=queuePoint(b,slot,geometry.inputs.get(b.id)),waiting=slot===0&&held.includes(unit)&&geometry.ends.get(b.id)===b.id;
+     const beltCell=waiting||(unit.leaving&&!unit.source)?{x:b.x,y:b.y}:null;
+     this.paths.push({item:unit.item,ownerId:b.id,store:'inv',points:unit.leaving?route(unit,b,target):shiftWithinBelt(unit.from,target,b),beltCell,waiting,stop:waiting?{...centre(b),dir:b.dir}:null});
+   });
   }
   this.queues=nextQueues;this.state=state;this.layout=state.buildings;
  }
  packets(state,interpolate=true){
-  if(interpolate&&this.state===state&&this.layout===state.buildings)return this.paths.map(path=>({item:path.item,count:1,ownerId:path.ownerId,store:path.store,...sample(path.points,this.phase),waiting:path.waiting,stop:path.stop}));
+  if(interpolate&&this.state===state&&this.layout===state.buildings)return this.paths.map(path=>({
+    item:path.item,count:1,ownerId:path.ownerId,store:path.store,...sample(path.points,this.phase),
+    beltCell:path.beltCell,enteringWarehouse:path.enteringWarehouse,waiting:path.waiting,stop:path.stop
+  }));
   const packets=[],geometry=this.geometry(state);
   for(const b of state.buildings){if(b.type!=='belt')continue;
    const order=this.state===state&&this.layout===state.buildings?this.queues.get(b.id):null;
    const items=order||Object.entries(b.inv).flatMap(([item,n])=>Array.from({length:n},()=>item));
-   items.forEach((item,slot)=>{const waiting=slot===0&&b.status==='出口堵塞'&&geometry.ends.get(b.id)===b.id;packets.push({item,count:1,ownerId:b.id,store:'inv',...queuePoint(b,slot,geometry.inputs.get(b.id)),waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
+   items.forEach((item,slot)=>{const waiting=slot===0&&b.status==='出口堵塞'&&geometry.ends.get(b.id)===b.id;packets.push({item,count:1,ownerId:b.id,store:'inv',...queuePoint(b,slot,geometry.inputs.get(b.id)),beltCell:waiting?{x:b.x,y:b.y}:null,waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});
   }
   return packets;
  }
