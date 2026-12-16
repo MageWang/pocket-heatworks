@@ -1,5 +1,5 @@
-import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.12.5';
-import {currentContract,newContractState,record,gridLoad,finishSecond,validateContract} from './campaign.js?v=0.12.5';
+import {ITEMS,RECIPES,kitItem,recipeById,STARTER_INVENTORY} from './catalog.js?v=0.12.6';
+import {currentContract,newContractState,record,gridLoad,finishSecond,validateContract} from './campaign.js?v=0.12.6';
 export {ITEMS,RECIPES,kitItem,recipeById};
 export const VERSION = 2;
 export const MAX_SIZE=32,MAX_DEVICES=1024;
@@ -127,6 +127,47 @@ function accepts(b,item,sx,sy) {
   return acceptsDirection(b,item,incoming);
 }
 function storage(b) { return ['belt','warehouse'].includes(b.type)?b.inv:b.out; }
+
+// Follow a single dedicated feeder backwards. A merge, warehouse, mixed
+// upstream inventory or loop means the intended cargo cannot be inferred.
+function dedicatedFeed(s,belt,item){
+  const visited=new Set();
+  while(!visited.has(belt.id)){
+    visited.add(belt.id);
+    let source;
+    for(const [dir,[dx,dy]] of DIRECTIONS.entries()){
+      const b=at(s,belt.x-dx,belt.y-dy);
+      if(!b||b.dir!==dir)continue;
+      if(source||b.type==='warehouse')return false;
+      source=b;
+    }
+    if(!source||Object.entries(storage(source)).some(([key,n])=>n>0&&key!==item))return false;
+    if(source.type!=='belt')return machineRecipe(source)?.output===item;
+    belt=source;
+  }
+  return false;
+}
+
+// Loaded layouts may retain an assembler's product on its own input belt
+// after a line is repurposed. Only recover it when a valid ingredient shares
+// that tile and the entire upstream line exclusively supplies that ingredient.
+export function recoverStrandedOutputs(s){
+  const returned={},bag=s.crafting.inventory;
+  for(const belt of s.buildings){
+    if(belt.type!=='belt'||belt.status!=='出口堵塞')continue;
+    const [dx,dy]=DIRECTIONS[belt.dir],dest=at(s,belt.x+dx,belt.y+dy);
+    if(dest?.type!=='assembler')continue;
+    const {output,inputs}=machineRecipe(dest),count=belt.inv[output];
+    if(!count||inputs[output]||(bag[output]||0)+count>1e9)continue;
+    const input=Object.keys(inputs).find(item=>belt.inv[item]>0&&accepts(dest,item,belt.x,belt.y));
+    if(!input||!dedicatedFeed(s,belt,input))continue;
+    delete belt.inv[output];
+    bag[output]=(bag[output]||0)+count;
+    returned[output]=(returned[output]||0)+count;
+  }
+  return returned;
+}
+
 export function tick(s,transfers=null) {
   const bs=[...s.buildings].sort((a,b)=>a.id-b.id), map=new Map(bs.map(b=>[key(b.x,b.y),b]));
   const before=new Map(bs.map(b=>[b.id,{...storage(b)}]));
