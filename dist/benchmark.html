@@ -25,6 +25,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold)}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px}
 .metrics>div+div{border-left:1px solid #42594e;padding-left:12px}
 .metrics b{display:block;font-size:23px;line-height:1.15}
+#load{color:var(--muted);font-size:13px;margin-top:7px}
+#mode[aria-pressed=true]{color:var(--green);border-color:#76b393}
 #fps{color:var(--green)}#fps.low,#ups.low{color:#ffab93}
 main{position:relative;min-height:0;overflow:hidden;background:#10221d}
 canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -69,10 +71,11 @@ h1{font-size:16px}.metrics{margin-top:6px}.metrics b{font-size:20px}.scale stron
   <div><b id="ups">—</b><small>模擬步／秒</small></div>
   <div><b id="simulation">—</b><small>毫秒／步</small></div>
  </div>
+ <div id="load"></div>
 </section>
 <main>
  <canvas id="world" aria-label="物流測試場景，可拖曳平移"></canvas>
- <div class="controls"><button id="fit">置中</button><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-in" aria-label="放大">＋</button></div>
+ <div class="controls"><button id="mode" aria-pressed="true" title="切換自動分區與每幀全繪">自動分區</button><button id="fit">置中</button><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-in" aria-label="放大">＋</button></div>
 </main>
 <footer>
  <div class="caption"><span id="status" role="status">自動測試從 500 個開始，每級 6 秒</span><span id="phase"></span></div>
@@ -86,8 +89,9 @@ h1{font-size:16px}.metrics{margin-top:6px}.metrics b{font-size:20px}.scale stron
  <div class="muted">
  <p>每區有 500 個倉庫與輸送帶，另有 200 件齒輪循環運送。每區獨立使用遊戲物流引擎，畫面外的區域也會模擬。此頁不讀寫工廠存檔。</p>
  <p>自動倍增會重設視角，每級暖機 1 秒，再取 5 秒平均。畫面達 30 FPS、模擬達每秒 9.5 步且每步平均少於 100 毫秒即通過。未達標或達 64,000 個物件時停止。可手動加倍或減半。</p>
- <p>每步耗時包含物流與動畫路徑計算，繪圖另計。測試目標為每秒 10 步，正式遊戲的速度和機器組合不同。結果只代表這台裝置此次的物流測試。</p>
+ <p>「自動分區」會依繪圖耗時輪流更新可見區域。點一下切換「每幀全繪」，可在相同規模下比較。FPS 是整體畫面更新率，個別區域可能較低。</p>
+ <p>每步耗時包含物流和位置整理。繪圖另計，顯示每幀平均更新區數與可見區數。優先使用背景執行緒，無法啟用時改用本機計時。測試目標為每秒 10 步，正式遊戲的速度和機器組合不同。結果只代表這台裝置此次的物流測試。</p>
  </div>
 </dialog>
-<script type="module" src="./benchmark.js?v=0.12.7"></script>
+<script type="module" src="./benchmark.js?v=0.12.8"></script>
 </body></html>

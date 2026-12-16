@@ -1,4 +1,4 @@
-import {at,DIRECTIONS} from './engine.js?v=0.12.7';
+import {at,DIRECTIONS} from './engine.js?v=0.12.8';
 
 const itemKey=(id,item)=>id+':'+item;
 const centre=b=>({x:b.x+.5,y:b.y+.5});
@@ -98,13 +98,22 @@ export class SimulationView {
   }
   this.queues=nextQueues;this.state=state;this.layout=state.buildings;
  }
- packets(state,interpolate=true){
-  if(interpolate&&this.state===state&&this.layout===state.buildings)return this.paths.map(path=>({
-    item:path.item,count:1,ownerId:path.ownerId,store:path.store,...sample(path.points,this.phase),
-    beltCell:path.beltCell,enteringWarehouse:path.enteringWarehouse,waiting:path.waiting,stop:path.stop
-  }));
-  const packets=[],geometry=this.geometry(state);
+ packets(state,interpolate=true,bounds=null){
+  const packets=[];
+  if(interpolate&&this.state===state&&this.layout===state.buildings){
+   // Before interpolation, reject whole paths beyond the viewport. A move
+   // crosses at most one tile, including turns and the delivery station.
+   for(const path of this.paths){
+    const end=path.points.at(-1);
+    if(bounds&&(end.x<bounds.left-1||end.x>bounds.right+1||end.y<bounds.top-1||end.y>bounds.bottom+1))continue;
+    packets.push({item:path.item,count:1,ownerId:path.ownerId,store:path.store,...sample(path.points,this.phase),
+      beltCell:path.beltCell,enteringWarehouse:path.enteringWarehouse,waiting:path.waiting,stop:path.stop});
+   }
+   return packets;
+  }
+  const geometry=this.geometry(state);
   for(const b of state.buildings){if(b.type!=='belt')continue;
+   if(bounds&&(b.x+1<bounds.left||b.x>bounds.right||b.y+1<bounds.top||b.y>bounds.bottom))continue;
    const order=this.state===state&&this.layout===state.buildings?this.queues.get(b.id):null;
    const items=order||Object.entries(b.inv).flatMap(([item,n])=>Array.from({length:n},()=>item));
    items.forEach((item,slot)=>{const waiting=slot===0&&b.status==='出口堵塞'&&geometry.ends.get(b.id)===b.id;packets.push({item,count:1,ownerId:b.id,store:'inv',...queuePoint(b,slot,geometry.inputs.get(b.id)),beltCell:waiting?{x:b.x,y:b.y}:null,waiting,stop:waiting?{...centre(b),dir:b.dir}:null});});

@@ -1,5 +1,5 @@
-import {machineRecipe,ITEMS} from './engine.js?v=0.12.7';
-import {paintItem,itemCanvas} from './art.js?v=0.12.7';
+import {machineRecipe,ITEMS} from './engine.js?v=0.12.8';
+import {paintItem,itemCanvas} from './art.js?v=0.12.8';
 
 export const RESOURCES={
   ore:['鐵礦','#9bdbff'],copperOre:['銅礦','#ffab6e'],coal:['燃料','#d9c6ff']

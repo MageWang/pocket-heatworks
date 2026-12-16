@@ -1,5 +1,5 @@
-import {freshState,makeBuilding,MAX_SIZE,validateState,total,tick} from './engine.js?v=0.12.7';
-import {SimulationView} from './simulation-view.js?v=0.12.7';
+import {freshState,makeBuilding,MAX_SIZE,validateState,total,tick} from './engine.js?v=0.12.8';
+import {SimulationView} from './simulation-view.js?v=0.12.8';
 export function createStressState(count=1000){
  if(![500,1000].includes(count))throw new Error('測試規模需為 500 或 1,000');
  const s=freshState({scenario:'legacy'});s.size=MAX_SIZE;s.tech=['thermal','land10','land12','land32'];s.order=10;s.tutorial={mode:'legacy',step:6,practiceId:null};s.buildings=[];s.nextId=1;
